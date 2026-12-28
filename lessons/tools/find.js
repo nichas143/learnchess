@@ -7,7 +7,8 @@ const V={p:1,n:3,b:3,r:5,q:9,k:100},op=c=>c==='w'?'b':'w',F='abcdefgh';
 const all=[];for(const f of F)for(let r=1;r<9;r++)all.push(f+r);
 const SETS={qfork:[['q','r'],['q','n'],['q','b'],['q','r','n'],['q','b','n']],nfork:[['n','r'],['n','q'],['n','r','b'],['n','q','r'],['n','b','r']],small:[['r','b'],['r','n'],['b','n'],['r','b','n'],['r','r']],
  pin:[['r','b'],['b','q'],['r','n'],['q','r','b'],['r','b','n']],capture:[['r','b','n'],['r','n'],['b','n','q'],['r','r','b'],['q','n','r']],chase:[['r','b'],['r','n'],['b','n'],['r','b','n']],disco:[['r','b'],['r','n'],['q','b'],['b','n','r'],['q','n','r']],
- mate2:[['q','r'],['q','n'],['q','b'],['r','r'],['r','n','b'],['q','r','b']],mate2r:[['r','r'],['r','n'],['r','b'],['r','r','n'],['r','b','n']],defmate:[['q','b'],['q','r'],['q','n'],['q','r','b']]};
+ mate2:[['q','r'],['q','n'],['q','b'],['r','r'],['r','n','b'],['q','r','b']],mate2r:[['r','r'],['r','n'],['r','b'],['r','r','n'],['r','b','n']],dbl:[['r','b'],['r','n'],['q','b','n'],['b','n','r'],['q','n']],pinhit:[['r','b'],['b','n'],['r','n'],['r','r','b'],['r','b','n']],matesac:[['q','r'],['q','r','b'],['q','r','n'],['r','r','n'],['q','b','n'],['r','r','b']],lure:[['q','r'],['q','r','n'],['r','b','n'],['q','r','b'],['r','r','b']],savefork:[['r','n'],['r','b'],['q','r'],['q','n'],['r','b','n']],skew:[['r','b'],['q','b'],['r','n'],['q','r'],['r','r']],unpin:[['r','b'],['r','n'],['q','n'],['q','r'],['r','b','n']],trap:[['r','b','n'],['r','n'],['r','b'],['b','n'],['q','r','n']],pinbad:[['r','b'],['q','b'],['q','r'],['r','b','n'],['q','n','r']],threat:[['q','b'],['q','n'],['q','r'],['q','r','b'],['r','n','b']],
+ defmate:[['q','b'],['q','r'],['q','n'],['q','r','b']]};
 function position(){const b={},put=(s,p)=>{if(b[s])return false;b[s]=p;return true};
   const wk=pick(['g1','g1','h1','c1']),bk=pick(theme.startsWith('mate')?['g8','h8','h8','g8','c8','b8','f8']:['g8','g8','h8','c8','e8']);put(wk,'K');put(bk,'k');
   const kingPawns=(k,w)=>{const i=F.indexOf(k[0]),near=i<4?'abc':i===4?'efg':'fgh';for(const f of near)if(rnd()<.85)put(f+(w?(rnd()<.8?2:3):(rnd()<.8?7:6)),w?'P':'p');for(const f of F)if(!near.includes(f)&&rnd()<.35)put(f+(w?pick([2,3,4]):pick([5,6,7])),w?'P':'p')};
@@ -26,7 +27,22 @@ const mate1=c=>mv(c).filter(m=>m.san.endsWith('#'));
 // targets a piece on s hits: the king, dearer pieces, loose pieces
 const hits=(c,s,me)=>{const p=c.get(s);return pcs(c,op(me)).filter(t=>t.type!=='p'&&c.attackers(t.square,me).includes(s)&&(t.type==='k'||V[t.type]>V[p.type]||!prot(c,t.square,op(me))))};
 const safe=(c,m)=>!mv(c).some(x=>x.to===m.to&&x.captured);
-function motif(c){const out=[];
+// pieces of col that shield their king
+const pinned=(c,col)=>{const k=pcs(c,col).find(p=>p.type==='k').square;return pcs(c,col).filter(p=>{if(p.type==='k')return false;const d=load(c.fen());d.remove(p.square);return d.isAttacked(k,op(col))})};
+const after=(c,m)=>{const d=load(c.fen());d.move(m);return d};
+// themes of Step 3
+const STEP3={
+ dbl:c=>mv(c).filter(m=>{const d=after(c,m),k=pcs(d,'b').find(p=>p.type==='k').square;return d.isCheck()&&d.attackers(k,'w').some(s=>s!==m.to)}),
+ pinhit:c=>{const t=pinned(c,'b').filter(p=>p.type!=='p');return mv(c).filter(m=>{if(m.captured)return false;const d=after(c,m);return !d.isCheck()&&safe(d,m)&&t.some(p=>d.attackers(p.square,'w').length>c.attackers(p.square,'w').length)})},
+ matesac:c=>mv(c).filter(m=>!safe(after(c,m),m)&&V[m.piece]>V[m.captured||'p']),
+ lure:c=>mv(c).filter(m=>!safe(after(c,m),m)&&V[m.piece]>(m.captured?V[m.captured]:0)+1),
+ savefork:c=>pcs(c,'b').some(x=>hits(c,x.square,'b').length>1)?mv(c).filter(m=>!m.captured):[],
+ unpin:c=>{const t=pinned(c,'w').filter(p=>p.type!=='p'&&c.attackers(p.square,'b').length);return t.length?mv(c).filter(m=>!m.captured):[]},
+ skew:c=>mv(c).filter(m=>{if(!'rbq'.includes(m.piece)||m.captured)return false;const d=after(c,m);if(!safe(d,m))return false;return pcs(d,'b').some(t=>{if(!'kqr'.includes(t.type)||!d.attackers(t.square,'w').includes(m.to)||V[t.type]<V[m.piece])return false;const r=ray(m.to,t.square),i=r.indexOf(t.square),b=r.slice(i+1).find(s=>d.get(s)),q=b&&d.get(b);return q&&q.color==='b'&&!'pk'.includes(q.type)&&V[q.type]<=V[t.type]})}),
+ trap:c=>mv(c).filter(m=>{if(m.captured)return false;const d=after(c,m);if(d.isCheck()||!safe(d,m))return false;const pn=pinned(d,'b').map(p=>p.square);return pcs(d,'b').some(t=>!'pk'.includes(t.type)&&!pn.includes(t.square)&&d.attackers(t.square,'w').length&&!c.attackers(t.square,'w').length&&(V[t.type]>V[d.get(d.attackers(t.square,'w')[0]).type]||!prot(d,t.square,'b'))&&mv(d).filter(x=>x.from===t.square).every(x=>{const e=after(d,x);return e.attackers(x.to,'w').some(s=>V[e.get(s).type]<V[t.type]||!prot(e,x.to,'b'))}))}),
+ pinbad:c=>mv(c).filter(m=>m.captured&&c.attackers(m.to,'b').length&&safe(after(c,m),m)),
+ threat:c=>mv(c).filter(m=>{if(m.captured)return false;const d=after(c,m);return !d.isCheck()&&safe(d,m)&&mate1(flip(d)).length&&hits(d,m.to,'w').length<2})};
+function motif(c){if(STEP3[theme])return[...new Set(STEP3[theme](c).map(uci))];const out=[];
   if(theme==='mate2'||theme==='mate2r'||theme==='defmate')return null;
   for(const m of mv(c)){const d=load(c.fen());d.move(m);const T={qfork:'q',nfork:'n',small:'rbpk'}[theme];
     if(T){if(!T.includes(m.piece)||m.captured||!safe(d,m))continue;const h=hits(d,m.to,'w');let n=h.length;if(theme==='qfork'&&n===1&&!d.isCheck()&&mate1(flip(d)).some(x=>x.from===m.to))n=2;if(n>1)out.push(m)}
@@ -42,8 +58,9 @@ function motif(c){const out=[];
 (async()=>{const seen=new Set();let n=0,k=0;while(Date.now()<end&&k<40){const f=position();if(!f)continue;n++;const c=load(f);if(c.isCheck()||c.isAttacked(pcs(c,'b').find(p=>p.type==='k').square,'w'))continue;
   let ms=motif(c);if(ms&&!ms.length)continue;if(ms===null){if(theme==='defmate'){const t=mate1(flip(c));if(!t.length||mate1(c).length)continue}else{ // some check that leaves few replies
       if(mate1(c).length)continue;if(!mv(c).some(m=>/\+/.test(m.san)))continue}}
-  else if(mate1(c).length||mate1(flip(c)).length)continue;
+  else if(mate1(c).length||(!['savefork','unpin'].includes(theme)&&mate1(flip(c)).length))continue;
   const quick=await E.search(f,{depth:7,lines:2});if(!quick[1])continue;const ok=r=>{const[a,b]=r;if(theme.startsWith('mate'))return a.score===9998&&b.score<9000&&b.score!==9998;
+    if(theme==='matesac')return ms.includes(a.uci)&&a.score===9998&&b.score<9000;if(theme==='savefork'||theme==='unpin')return ms.includes(a.uci)&&a.score>-100&&a.score<500&&a.score-b.score>200;if(theme==='dbl'||theme==='lure')return ms.includes(a.uci)&&a.score>230&&a.score-b.score>170;
     if(theme==='defmate')return a.score>-120&&a.score<900&&b.score<-400;return ms.includes(a.uci)&&a.score>230&&a.score<1200&&a.score-b.score>170};
   if(!ok(quick))continue;const r=await E.search(f,{depth:13,lines:2});if(!r[1]||!ok(r))continue;
   const g=load(f),san=[];for(const u of r[0].line.slice(0,5)){try{san.push(g.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]}).san)}catch{break}}

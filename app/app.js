@@ -130,6 +130,7 @@ function whyWrong(q,m,c){
   if(q.kind==='mate'){if(!c.isCheck())return`That is not check, so ${them} simply plays on.`;const r=takeBack(c,m.to)||moves(c)[0];return`Check, but ${them} answers ${r.san}.`}
   if(q.kind==='mate2'&&!m.captured)return c.isCheck()?`After ${pick(moves(c)).san} there is no mate on the next move.`:`${them} has time to defend. Look for a move that leaves fewer answers.`;
   if(q.kind==='threat')return'That does not threaten mate on the next move, or the piece can be taken.';
+  if(q.kind==='kpk')return/p/i.test(q.fen.split(' ')[0])&&q.fen.split(' ')[0].includes(m.color==='w'?'P':'p')?'After that it is only a draw.':`After that ${them} can win.`;
   if(q.kind==='attack'){const r=takeBack(c,m.to);return r?`${them} can take it with ${r.san}.`:`From there it does not attack ${q.target}.`}
   if((q.kind==='check'||q.kind==='checksafe')&&!c.isCheck())return'That does not give check.';
   if(q.kind==='promo')return'Push the pawn to the last rank and choose a queen.';
@@ -171,7 +172,7 @@ function finish(){tok++;const l=cur.l,q=l.items.filter(x=>x.type!=='read'),ok=q.
   frame(`<h2>${esc(l.title)} is done</h2><p class="big">${ok} of ${q.length}</p><p>right at the first try.</p><p>These positions come back tomorrow in Review, mixed with other lessons and sometimes mirrored, so that you learn the idea and not the picture.</p><div class="row push">${n?btn('next','Next: '+esc(n.title),'go'):''}${btn('play','Play a game')}</div>`);
   acts={next:()=>openLesson(n.id,0),play:()=>location.hash='play'};cur={...cur,i:0,res:{},again:[]}}
 function strength(id){const c=S.cards[id];return!c?0:!c.n?.1:Math.min(1,.2+Math.log2(1+c.ivl)/5.6)}
-const ICON={board:'wq',lines:'wr',royals:'wk',knight:'wn',attack:'wb',pawn:'wp',defend:'bn',capture:'br',check:'bk',mateq:'wq',mater:'wr',castle:'wk',value:'bq',twofold:'bb',stale:'bk',passant:'bp',notation:'wn',active:'wn',targets:'wb',qfork:'wq',pin:'wb',remove:'br',opening:'wp',mateq2:'wq',nfork:'wn',mater2:'wr',fork:'wp',disco:'wb',defmate:'bk',short:'wn'};
+const ICON={board:'wq',lines:'wr',royals:'wk',knight:'wn',attack:'wb',pawn:'wp',defend:'bn',capture:'br',check:'bk',mateq:'wq',mater:'wr',castle:'wk',value:'bq',twofold:'bb',stale:'bk',passant:'bp',notation:'wn',active:'wn',targets:'wb',qfork:'wq',pin:'wb',remove:'br',opening:'wp',mateq2:'wq',nfork:'wn',mater2:'wr',fork:'wp',disco:'wb',defmate:'bk',short:'wn',develop:'wp',dcheck:'wr',pinhit:'wb',access:'wq',square:'bp',lure:'br',savefork:'bn',plan:'wk',draw:'bk',xray:'wr',punish:'wq',unpin:'wn',trapped:'bb',keysq:'wk',pinbad:'bn',threats:'bq',keysq2:'bk'};
 let step=1;const steps=()=>[...new Set(L.map(l=>l.step))];
 lowActs.step=v=>{step=+v;renderPath();low.querySelector(`[data-low="step:${v}"]`).focus()};
 function renderPath(){low.innerHTML=`<div><div class="row steps"><h2>Lessons</h2>${steps().map(n=>`<button type="button" class="btn" data-low="step:${n}" aria-pressed="${n===step}">Step ${n}</button>`).join('')}</div><ol id="path">${L.filter(l=>l.step===step).map((l,i)=>{const q=l.items.filter(x=>x.type!=='read'),s=S.seen[l.id]||{},m=q.reduce((a,x)=>a+strength(x.id),0)/q.length;
