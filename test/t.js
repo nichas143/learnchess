@@ -1,0 +1,69 @@
+const {chromium}=require('playwright-core'),http=require('http'),fs=require('fs'),path=require('path');
+const A=require('path').join(__dirname,'../app/'),MT={html:'text/html',js:'text/javascript',css:'text/css',json:'application/json'};
+const srv=http.createServer((q,r)=>{const p=A+(q.url.split('?')[0]==='/'?'index.html':q.url.slice(1));if(!fs.existsSync(p)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':MT[p.split('.').pop()]||'application/octet-stream'});fs.createReadStream(p).pipe(r)}).listen(0);
+const part=process.argv[2];
+(async()=>{const U='http://localhost:'+srv.address().port+'/';const b=await chromium.launch({channel:'chrome',args:['--no-sandbox']});
+ const mk=async(vp,o={})=>{const c=await b.newContext({viewport:vp,reducedMotion:'reduce',...o});const p=await c.newPage();p.on('pageerror',e=>console.log('PAGEERR',e.message));p.on('console',m=>{if(['error','warning'].includes(m.type())&&!/ERR_|Failed to load/.test(m.text()))console.log('CON',m.text().slice(0,200))});
+  await p.addInitScript(()=>{const K='mockdb',rd=()=>JSON.parse(localStorage.getItem(K)||'{}');window.claude={use:async n=>n==='user'?{id:async()=>'u1'}:n==='db'?{collection:()=>({get:async()=>({docs:Object.entries(rd()).map(([id,v])=>({id,data:()=>Object.freeze(v)}))}),doc:i=>({set:async v=>{const d=rd();d[i]=v;localStorage.setItem(K,JSON.stringify(d))}})})}:null}});return p};
+ const L=JSON.parse(fs.readFileSync(A+'lessons.json')).lessons;
+ const sq=(p,s)=>p.click(`#board [data-s=${s}]`);
+ const move=async(p,u)=>{await sq(p,u.slice(0,2));await sq(p,u.slice(2,4));if(u[4])await p.click(`#promo [data-p=${u[4]}]`)};
+ const shot=(p,n)=>p.screenshot({path:'/tmp/'+n+'.png'});
+ const solve=async(p,q,rt)=>{if(q.type==='pick')await p.click(`#panel [data-i="${q.a}"]`);else if(q.type==='sq'){for(const s of q.a)await sq(p,s);await p.click('[data-act=check]')}else if(q.type==='move')await move(p,q.a[0]);else for(const m of rt)await move(p,m)};
+ if(part==='lessons'){const p=await mk({width:1280,height:800});await p.goto(U);await p.waitForSelector('#panel .btn');await shot(p,'a1');
+  const from=+process.argv[3],to=+process.argv[4];
+  for(const l of L.slice(from,to)){await p.click(`[data-low="lesson:${l.id}"]`);
+   for(const q of l.items){if(q.type==='read'){await p.click('#next');continue}
+    let rt=[];if(q.type==='route'){/* brute: use Show me path */ await p.click('[data-act=hint]');
+      const {route}=require('./route.js');rt=route(q)}
+    try{await solve(p,q,rt);await p.waitForSelector('.say.ok',{timeout:3000})}catch(e){console.log('FAIL',q.id,(await p.textContent('#panel')).slice(0,200));process.exit(1)}
+    if(q.id==='royals-6'||q.id==='check-5')await shot(p,q.id);await p.click('#next')}
+   await p.fill('#note','my words');await p.click('[data-act=cmp]');await p.click('[data-act=next]');console.log(l.id,(await p.textContent('.big')))}
+  await p.waitForTimeout(900);console.log('db docs',await p.evaluate(()=>Object.keys(JSON.parse(localStorage.mockdb)).join()),await p.textContent('#sync'));
+  if(from===0){ // make due, review
+   await p.evaluate(()=>{const d=JSON.parse(localStorage['chess-steps']);for(const k in d.cards){d.cards[k].due='2020-01-01';d.cards[k].t=Date.now()+1}localStorage['chess-steps']=JSON.stringify(d)});await p.goto(U+'#review');await p.reload();await p.waitForSelector('[data-act=go]');await shot(p,'r0');await p.click('[data-act=go]');
+   for(let i=0;i<30&&!await p.$('text=Review finished');i++){const T=await p.textContent('.ask');if(i===2)await shot(p,'r1');
+     // answer deliberately via own state: guess wrong once, else show
+     const ids=await p.evaluate(()=>null);const opt=await p.$('[data-act=opt]'),chk=await p.$('[data-act=check]');
+     if(opt)await opt.click();else if(chk){await sq(p,'a1');await p.click('[data-act=check]')}else{for(let k=0;k<1;k++){const s=await p.$$('#board .can');let done=false;for(const e of s){const f=await e.getAttribute('data-s');for(const t of ['a','b','c','d','e','f','g','h'].flatMap(f=>[1,2,3,4,5,6,7,8].map(r=>f+r))){if(t===f)continue;await sq(p,f).catch(()=>{});await sq(p,t).catch(()=>{});if(await p.$('#promo'))await p.click('#promo [data-p=q]');if(await p.$('[data-act=sure]')||await p.$('.say.ok')){done=true;break}if(await p.$('text=could be taken')) await p.waitForTimeout(1350)}if(done)break}}}
+     if(await p.$('[data-act=sure]')){if(i===3)await shot(p,'r2');await p.click('[data-v=s]')}
+     for(let k=0;k<4&&!await p.$('#next');k++){await p.waitForTimeout(1600);if(await p.$('[data-act=hint]'))await p.click('[data-act=hint]').catch(()=>{});if(await p.$('[data-act=show]'))await p.click('[data-act=show]').catch(()=>{});}
+     if(i===1)await shot(p,'r3');if(!await p.$('#next')){console.log('stuck',await p.textContent('#panel'));break}await p.click('#next')}
+   console.log((await p.textContent('#panel')).slice(0,160));await p.goto(U+'#progress');await p.waitForTimeout(400);await p.screenshot({path:'/tmp/pr.png',fullPage:true})}
+ }
+ if(part==='review'){const p=await mk({width:1280,height:800});await p.addInitScript(()=>{Math.random=()=>.9});await p.goto(U);await p.waitForSelector('#panel h2, .ask');
+  const ids=['mateq-1','mateq-4','lines-1','castle-3','pawn-7'],own={id:'gx',type:'move',kind:'own',from:'game',fen:'6k1/5pp1/7p/3n4/8/8/5PPP/3R2K1 w - - 0 1',a:['d1d5'],ask:'From your own game. White to move. Find a good move.',hint:'h',why:'w',t:1};
+  await p.evaluate(([ids,own])=>{const d={cards:{},seen:{},mine:{gx:own},log:{}};for(const i of [...ids,'gx'])d.cards[i]={ease:2.5,ivl:3,n:2,lapses:0,tot:2,ok:2,t:Date.now(),due:'2020-01-01'};localStorage.mockdb='{}';localStorage['chess-steps']=JSON.stringify(d)},[ids,own]);await p.goto(U+'#review');await p.reload();await p.waitForSelector('[data-act=go]');console.log(await p.textContent('#due'));await p.click('[data-act=go]');
+  const Q=Object.fromEntries(L.flatMap(l=>l.items).map(q=>[q.id,q]));Q.gx=own;let wrong=false,n=0;
+  while(!await p.$('text=Review finished')&&n++<10){const lab=await p.$$eval('#board .sq',e=>e.map(x=>x.getAttribute('aria-label')).filter(x=>x.includes(',')).sort().join('|'));
+   const q=[...ids,'gx'].map(i=>Q[i]).find(q=>{const N={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'},o=[];q.fen.split(' ')[0].split('/').forEach((r,i)=>{let x=0;for(const c of r)if(+c)x+=+c;else o.push('abcdefgh'[x++]+(8-i)+', '+(c<'a'?'white ':'black ')+N[c.toLowerCase()])});return o.sort().join('|')===lab});
+   console.log(q.id,'|',await p.textContent('.ask'));
+   if(q.id==='mateq-1'&&!wrong){wrong=true;await move(p,'d1d7');await p.click('[data-v=s]');console.log('  ',await p.textContent('.say'));await p.waitForTimeout(1300)}
+   if(q.id==='gx'){await move(p,'d1e1')}else await solve(p,q);
+   if(await p.$('[data-act=sure]'))await p.click('[data-v=u]');
+   if(q.id==='gx'){await p.waitForFunction(()=>/Not yet/.test(document.querySelector('.say').textContent),null,{timeout:15000});console.log('  engine check:',await p.textContent('.say'));await p.waitForTimeout(1300);await move(p,'d1d5')}
+   await p.waitForSelector('#next');console.log('  ',await p.$$eval('.small',e=>e.map(x=>x.textContent).join()));await p.click('#next')}
+  console.log((await p.textContent('#panel')).slice(0,120));await p.goto(U+'#progress');await p.waitForTimeout(500);await p.screenshot({path:'/tmp/pr.png',fullPage:true})}
+ if(part==='play'){const p=await mk({width:1280,height:800});await p.goto(U+'#play');await p.waitForSelector('[data-act=hint]');const n0=Date.now();
+  await p.click('[data-act=hint]');await p.waitForSelector('#board .mk',{timeout:20000});console.log('hint1',await p.textContent('.say'),Date.now()-n0,'ms incl. engine start');await p.click('[data-act=hint]');await p.waitForTimeout(200);console.log('hint2',await p.textContent('.say'));
+  await p.selectOption('#lvl','5');
+  const mv=async u=>{await move(p,u);await p.waitForFunction(()=>/Your move|Game over/.test(document.querySelector('#under').textContent)||document.querySelector('[data-act=undo1]'),null,{timeout:20000})};
+  await mv('e2e4');console.log(await p.textContent('.say'));await shot(p,'p1');await mv('d1g4');console.log('Qg4?',await p.textContent('.say'));await shot(p,'p2');
+  if(await p.$('[data-act=undo1]')){await p.click('[data-act=undo1]');await p.waitForTimeout(300)}
+  await mv('g1f3');await p.waitForTimeout(300);console.log(await p.textContent('#mv'));
+  await p.reload();await p.waitForSelector('#mv');console.log('after reload',await p.textContent('#mv'));await p.click('[data-act=undo]');await p.waitForTimeout(200);console.log('undo',await p.textContent('#mv'));
+  await p.click('[data-low="start:0b"]');await p.waitForFunction(()=>/Your move/.test(document.querySelector('#under').textContent),null,{timeout:20000});console.log('black',await p.textContent('#mv'));
+  // coach on a clear blunder: queen hangs
+  await p.evaluate(()=>localStorage.setItem('chess-pref-game',JSON.stringify({start:'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 1',ms:[],me:'w',name:'t'})));await p.reload();await p.waitForSelector('#mv');await mv('d1h5');await p.waitForTimeout(200);const w0=await p.$('[data-act=undo1]');console.log('Qh5',!!w0,await p.textContent('.say'));
+  await p.evaluate(()=>localStorage.setItem('chess-pref-game',JSON.stringify({start:'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 1',ms:[],me:'w',name:'t'})));await p.reload();await p.waitForSelector('#mv');await mv('d1g4');console.log('Qg4b',!!await p.$('[data-act=undo1]'),await p.textContent('.say'));await shot(p,'p2');
+  await p.evaluate(()=>localStorage.setItem('chess-pref-game',JSON.stringify({start:'rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 1',ms:[],me:'w',name:'Full game'})));await p.reload();await p.waitForSelector('#mv');await mv('d1h5');await p.waitForTimeout(150);console.log('QX',!!await p.$('[data-act=undo1]'),await p.textContent('.say'));
+  await p.evaluate(()=>localStorage.setItem('chess-pref-game',JSON.stringify({start:'rnbqkb1r/pppppppp/5n2/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 1',ms:[],me:'w',name:'Full game'})));await p.reload();await p.waitForSelector('#mv');await mv('d1h5');await p.waitForTimeout(150);console.log('Qhang',!!await p.$('[data-act=undo1]'),await p.textContent('.say'));await shot(p,'p2');
+  console.log('mine',await p.evaluate(()=>JSON.stringify(Object.values(JSON.parse(localStorage['chess-steps']).mine))))}
+ if(part==='book'){const p=await mk({width:1280,height:800});await p.goto(U+'#book');await p.waitForSelector('#file',{state:'attached'});await p.setInputFiles('#file','/tmp/s.pdf');await p.waitForSelector('#cv',{timeout:15000});await p.waitForTimeout(800);await p.click('[data-act=nextp]');await p.waitForTimeout(500);
+  for(const[t,s]of[['wk','g1'],['wq','d1'],['bk','g8'],['bp','f7'],['bp','g7'],['bp','h7']]){await p.click(`#pal [data-t=${t}]`);await sq(p,s)}
+  await shot(p,'b1');await p.click('[data-act=bsave]');await move(p,'d1d8');console.log(await p.textContent('#bmsg'));
+  await p.reload();await p.waitForSelector('#cv',{timeout:15000});console.log('restored page',await p.inputValue('#pgn'));await p.click('#pal [data-t=move]');
+  const a=await(await p.$('[data-s=d1]')).boundingBox(),z=await(await p.$('[data-s=e4]')).boundingBox();await p.mouse.move(a.x+20,a.y+20);await p.mouse.down();await p.mouse.move(z.x+20,z.y+20,{steps:5});await p.mouse.up();console.log('dragged',await p.getAttribute('[data-s=e4]','aria-label'));
+  await p.click('#pal [data-t=wk]');await sq(p,'a1');await p.click('[data-act=bplay]');console.log(await p.textContent('#bmsg'));await sq(p,'a1');await p.click('[data-act=bplay]');await p.waitForSelector('#mv');console.log('play ok')}
+ if(part==='look'){for(const[n,vp,o]of[['m',{width:390,height:844},{}],['d',{width:720,height:900},{colorScheme:'dark'}]]){const p=await mk(vp,o);for(const v of['learn','review','play','book','progress']){await p.goto(U+'#'+v);await p.waitForTimeout(700);const w=await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth);if(w>0)console.log(n,v,'overflow',w);await p.screenshot({path:`/tmp/${n}-${v}.png`,fullPage:v==='learn'})}}}
+ await b.close();srv.close()})().catch(e=>{console.log('ERR',e.message.slice(0,500));process.exit(1)});

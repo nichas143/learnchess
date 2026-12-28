@@ -1,0 +1,46 @@
+# learnchess
+
+A chess trainer for beginners that runs in the browser.
+
+- **Learn**: 17 short lessons with 107 exercises
+- **Review**: spaced repetition, mixed across lessons, sometimes mirrored
+- **Play**: games against Stockfish, with hints and warnings about big mistakes
+- **Book**: open your own PDF beside the board, set up a position, play it or save it for review
+- **Progress**: what sticks, what is due, and how well you judge your own answers
+
+## Run it
+
+```sh
+npm start
+```
+
+Then open the address it prints. The page has to be served; opening `index.html` directly does not work. There, progress is kept in the browser. When the page runs as a Claude artifact, progress is also saved to your account.
+
+## Files
+
+| Path | What it is |
+| --- | --- |
+| `app/` | The whole site: `index.html`, `app.css`, `board.js`, `engine.js`, `store.js`, `app.js`, `lessons.json`, `vendor/` |
+| `lessons/` | Lesson texts and positions (`lessons.src.js`, `more.src.js`), and the scripts that work out and check the answers |
+| `test/` | Browser tests that solve the exercises (needs Chrome) |
+
+## Change a lesson
+
+1. `npm install`
+2. Edit `lessons/lessons.src.js` or `lessons/more.src.js`
+3. `npm run build` works out every answer and writes `app/lessons.json`
+4. If you added a "best move" exercise, run `npm run best` and then `npm run build` again
+5. `npm run audit` lists accepted moves that lose material
+
+Saved progress is tied to lesson and exercise ids, so add new exercises at the end of a lesson.
+
+## Third-party parts
+
+| Part | Licence |
+| --- | --- |
+| [Stockfish 10, stockfish.js](https://github.com/niklasf/stockfish.js) | GPL 3 (`app/vendor/stockfish-license.txt`) |
+| [chess.js](https://github.com/jhlywa/chess.js) 1.4.0 | BSD 2-Clause |
+| [PDF.js](https://github.com/mozilla/pdf.js) 3.11.174 | Apache 2.0 (`app/vendor/pdf-license.txt`) |
+| [Chess pieces](https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces/Standard) by Cburnett and Rfc1394 | CC BY-SA 3.0 |
+
+The lesson texts and positions were written for this app.

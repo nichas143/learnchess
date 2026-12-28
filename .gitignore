@@ -1,0 +1,4 @@
+node_modules/
+lessons/need.json
+*.pdf
+.DS_Store
