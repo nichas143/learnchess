@@ -310,12 +310,12 @@ function record(f,t,p){const fen=toFen(),c=load(fen),m=tryMove(c,f,t,p);if(!m){B
   Store.addMine({id:'b'+Date.now().toString(36),type:'move',kind:'own',from:'book',fen,a:[uci(m)],ask:`From your book. ${SIDE[B.turn]} to move. Find the move.`,hint:`Look at the ${NAMES[m.piece]} on ${m.from}.`,why:`The answer you saved is ${m.san}.`});
   B.rec=false;B.no=0;B.msg=`Saved with the answer ${m.san}. It comes back in Review tomorrow.`;drawSetup();drawMsg()}
 function idb(mode,fn){return new Promise((ok,no)=>{const r=indexedDB.open('chess-book',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onerror=()=>no(r.error);r.onsuccess=()=>{const t=r.result.transaction('f',mode),q=fn(t.objectStore('f'));t.oncomplete=()=>{r.result.close();ok(q.result)};t.onerror=()=>{r.result.close();no(t.error)}}})}
-let tried=false;async function restorePdf(){if(tried)return;tried=true;try{const f=await idb('readonly',s=>s.get('pdf'));if(f&&!PDF)openPdf(f,Store.pref('page')||1,false)}catch{}}
+let tried=false;async function restorePdf(){if(tried)return;tried=true;try{const f=await idb('readonly',s=>s.get('pdf'+Store.who));if(f&&!PDF)openPdf(f,Store.pref('page')||1,false)}catch{}}
 async function openPdf(f,n,save){const st=t=>{if(view==='book'){if($('pst'))$('pst').innerHTML=`<p>${esc(t)}</p>`;else{B.msg=t;drawMsg()}}};st('Opening the book…');
   try{if(!window.pdfjsLib){await new Promise((ok,no)=>{const s=document.createElement('script');s.src='vendor/pdf.js';s.onload=ok;s.onerror=()=>no(Error('reader'));document.head.append(s)});
       const w=await(await fetch('vendor/pdf.worker.js')).text();pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([w],{type:'text/javascript'}))}
     const doc=await pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise;if(PDF)PDF.destroy();PDF=doc;pg=Math.min(Math.max(1,n),doc.numPages);zoom=1;B.msg='';Store.pref('page',pg);
-    if(save)idb('readwrite',s=>s.put(f,'pdf')).catch(()=>{});if(view==='book')drawBook()}
+    if(save)idb('readwrite',s=>s.put(f,'pdf'+Store.who)).catch(()=>{});if(view==='book')drawBook()}
   catch(e){console.warn(e);st('That file could not be opened as a PDF. Try another file.')}}
 function turnTo(n){picking++;B.msg='';B.no=0;pg=Math.min(Math.max(1,Math.round(n)),PDF.numPages);Store.pref('page',pg);drawBook()}
 let job=0,rt=null;async function page(){const my=++job,p=await PDF.getPage(pg);if(my!==job||!$('cv'))return;if(rt){rt.cancel();try{await rt.promise}catch{}}if(my!==job||!$('cv'))return;const cv=$('cv'),w=$('pdf').clientWidth-2,v0=p.getViewport({scale:1}),v=p.getViewport({scale:w/v0.width*zoom}),d=Math.min(devicePixelRatio||1,2);

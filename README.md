@@ -18,13 +18,26 @@ Then open the address it prints. The page has to be served; opening `index.html`
 
 ## Host it on Vercel
 
-Import the repository at https://vercel.com/new and deploy. `vercel.json` tells Vercel to serve `app/` as it is, without a build. After that, every push to `main` updates the site. Progress is kept in the browser there.
+Import the repository at https://vercel.com/new and deploy. `vercel.json` tells Vercel to serve `app/` as it is, without a build. After that, every push to `main` updates the site. Progress is kept in the browser there, unless you turn on the login.
+
+## Login
+
+The app can ask for a login, so that only people you add can use it. Their progress then follows them to every device. It uses the free plan of [Firebase](https://console.firebase.google.com).
+
+1. Create a Firebase project. Under Authentication, switch on Email/Password. Under Authentication > Settings > User actions, switch off account creation, so that nobody can sign up without you.
+2. Create a Firestore database in production mode, and replace its rules with the text of `firestore.rules`.
+3. In the project settings, add a web app and copy its `firebaseConfig` values into `app/config.js`. They are not secret.
+4. Under Authentication > Users, add each person with an email and a first password. They can choose their own with "Set a new password".
+
+While `LOGIN` in `app/config.js` is `null`, there is no login. Keep it `null` in the copy that runs as a Claude artifact. The login protects the app's screens and everyone's progress. The lesson files themselves are public in this repository.
+
+`node test/t.js login` tests it against the Firebase emulators (`firebase emulators:start --only auth,firestore`, with `firestore.rules`, ports 9099 and 8080).
 
 ## Files
 
 | Path | What it is |
 | --- | --- |
-| `app/` | The whole site: `index.html`, `app.css`, `board.js`, `engine.js`, `store.js`, `reader.js` and `reader.json` (read a diagram on a PDF page), `app.js`, `lessons.json`, `vendor/` |
+| `app/` | The whole site: `index.html`, `app.css`, `board.js`, `engine.js`, `store.js`, `reader.js` and `reader.json` (read a diagram on a PDF page), `config.js` and `login.js` (optional login), `app.js`, `lessons.json`, `vendor/` |
 | `lessons/` | Lesson texts and positions (`lessons.src.js` and `more.src.js` for Step 1, `step2.src.js` to `step5.src.js` for the later steps), and the scripts that work out and check the answers |
 | `test/` | Browser tests that solve the exercises (needs Chrome) |
 
@@ -47,6 +60,7 @@ Saved progress is tied to lesson and exercise ids, so add new exercises at the e
 | [Stockfish 10, stockfish.js](https://github.com/niklasf/stockfish.js) | GPL 3 (`app/vendor/stockfish-license.txt`) |
 | [chess.js](https://github.com/jhlywa/chess.js) 1.4.0 | BSD 2-Clause |
 | [PDF.js](https://github.com/mozilla/pdf.js) 3.11.174 | Apache 2.0 (`app/vendor/pdf-license.txt`) |
+| [Firebase JavaScript SDK](https://github.com/firebase/firebase-js-sdk) 13.5.1 | Apache 2.0 (`app/vendor/firebase-license.txt`) |
 | [Chess pieces](https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces/Standard) by Cburnett and Rfc1394 | CC BY-SA 3.0 |
 
 The lesson texts and positions were written for this app.

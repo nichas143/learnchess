@@ -1,12 +1,12 @@
 // Progress: kept in this browser at once, and synced to the viewer's private database rows when available.
 // Every record has t (time of last change); the newest record wins when two devices differ.
 const Store={
-  s:{cards:{},seen:{},mine:{},log:{}},state:'local',col:null,q:{},onsync:()=>{},
+  s:{cards:{},seen:{},mine:{},log:{}},who:'',remote:null,state:'local',col:null,q:{},onsync:()=>{},
   day(d=new Date()){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')},
   plus(n){const d=new Date();d.setDate(d.getDate()+n);return this.day(d)},
-  load(){try{Object.assign(this.s,JSON.parse(localStorage.getItem('chess-steps')||'{}'))}catch{}this.sync()},
-  local(){try{localStorage.setItem('chess-steps',JSON.stringify(this.s))}catch{}},
-  pref(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem('chess-pref-'+k));localStorage.setItem('chess-pref-'+k,JSON.stringify(v))}catch{return null}},
+  load(){try{Object.assign(this.s,JSON.parse(localStorage.getItem('chess-steps'+this.who)||'{}'))}catch{}this.sync()},
+  local(){try{localStorage.setItem('chess-steps'+this.who,JSON.stringify(this.s))}catch{}},
+  pref(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem('chess-pref-'+k+this.who));localStorage.setItem('chess-pref-'+k+this.who,JSON.stringify(v))}catch{return null}},
   // which document a card lives in
   docOf(id){return this.s.mine[id]?'M-'+id:'L-'+id.split('-')[0]},
   build(doc){const k=doc.slice(2);
@@ -19,9 +19,9 @@ const Store={
     else if(doc[0]==='D'){const d=v.days||{};for(const i in d){if(!s.log[i]||d[i].n>s.log[i].n)s.log[i]={...d[i]};else if(d[i].n<s.log[i].n)newer=true}for(const i in this.build(doc).days)if(!d[i])newer=true}
     return newer},
   async sync(){try{
-      if(!window.claude||!claude.use)return;
-      const[u,db]=await Promise.all([claude.use('user'),claude.use('db')]);if(!u||!db)return;
-      const id=await u.id();if(!id)return;this.col=db.collection('data/users/'+id);
+      let id,db;if(this.remote)({id,db}=this.remote);
+      else{if(!window.claude||!claude.use)return;let u;[u,db]=await Promise.all([claude.use('user'),claude.use('db')]);if(!u||!db)return;id=await u.id()}
+      if(!id)return;this.col=db.collection('data/users/'+id);
       const snap=await this.col.get(),have=new Set();
       for(const d of snap.docs){have.add(d.id);if(this.merge(d.id,d.data()))this.push(d.id)}
       for(const doc of this.docs())if(!have.has(doc))this.push(doc);

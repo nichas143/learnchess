@@ -72,3 +72,7 @@ footer{background:var(--low);color:var(--soft);font-size:13px;padding-block:0 28
 @media(max-width:480px){.steps h2{width:100%}}
 
 .part{margin:26px 0 10px}@media(max-width:480px){.steps{gap:6px}.steps .btn{padding:8px 11px}}
+.out nav,.out main,.out #low,.out footer{display:none}
+#logout{background:none;border:0;color:var(--onsoft);min-height:44px;padding:0 8px;font-weight:600}@media(min-width:821px){#logout{order:1}}
+#login{color:var(--on);padding:24px 16px 60px;max-width:460px;margin:auto}#login form{background:var(--panel);color:var(--ink);border-radius:14px;padding:24px;display:flex;flex-direction:column;gap:12px}#login h2{font-size:28px}#login label{margin-bottom:-8px}
+#login input{width:100%;border:1.5px solid var(--line);background:var(--panel);border-radius:10px;padding:10px 12px;min-height:44px}

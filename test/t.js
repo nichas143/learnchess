@@ -83,6 +83,26 @@ const part=process.argv[2];
   let bad=0;for(let n=0;n<F.length;n++){const at=await p.evaluate(n=>{const c=document.getElementById('cv'),d=document.getElementById('pdf'),b=c.getBoundingClientRect(),k=b.width*700/794/800,o=(b.width-800*k)/2;const y=(260+(n>>1)*420)*k;d.scrollTop=y-120;const r=c.getBoundingClientRect();return[r.x+(220+(n%2)*380)*k,r.y+y]},n);await p.mouse.click(...at);await p.waitForTimeout(1500);
    const got=await p.evaluate(()=>JSON.parse(localStorage['chess-pref-setup']).split(' ').slice(0,2).join(' ')),want=F[n]+(n===1?' b':' w');if(got!==want){bad++;console.log('READ',n,got,'expected',want)}}
   console.log('read',F.length-bad,'of',F.length);if(bad)process.exitCode=1}
+ if(part==='login'){/* needs the Firebase emulators, see README */
+  const E='http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=x',run=Date.now(),who=n=>`${n}${run}@example.com`;let bad=0;const ok=(n,v)=>{console.log(v?'ok  ':'FAIL',n);if(!v){bad++;process.exitCode=1}};
+  const id={};for(const n of['a','b'])id[n]=(await(await fetch(E,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:who(n),password:'secret-'+n,returnSecureToken:true})})).json()).localId;
+  const page=async(vp={width:1280,height:800})=>{const c=await b.newContext({viewport:vp,reducedMotion:'reduce'});const p=await c.newPage();p.on('pageerror',e=>console.log('PAGEERR',e.message));await p.route('**/config.js',r=>r.fulfill({contentType:'text/javascript',body:"const LOGIN={apiKey:'x',projectId:'demo-chess',local:true}"}));await p.goto(U);await p.waitForSelector('#em');return p};
+  const enter=async(p,n,pw='secret-'+n)=>{await p.waitForSelector('#em');await p.fill('#em',who(n));await p.fill('#pw',pw);await p.click('#login .go')};
+  const seen=p=>p.evaluate(()=>Object.keys(Store.s.cards).length);
+  const p=await page();await shot(p,'login');ok('nothing of the app before login',!await p.isVisible('#board')&&!await p.isVisible('nav')&&await p.evaluate(()=>typeof Chess==='undefined'&&typeof Store.s.cards==='object'&&!document.querySelector('script[src="app.js"]')));
+  await enter(p,'a','wrong');await p.waitForSelector('#login .say:visible');ok('wrong password refused',/not right/.test(await p.textContent('#login .say')));await shot(p,'login-wrong');
+  await p.fill('#em',who('nobody'));await p.click('#login .go');await p.waitForFunction(()=>!document.querySelector('#login .go').disabled);ok('unknown person refused with the same words',/not right/.test(await p.textContent('#login .say'))&&!await p.isVisible('#board'));
+  await p.fill('#em',who('a'));await p.click('#forgot');await p.waitForFunction(()=>/on its way/.test(document.querySelector('#login .say').textContent));ok('new password mail',true);
+  await enter(p,'a');await p.waitForSelector('#panel .btn');await shot(p,'login-in');ok('right password opens the app',await p.isVisible('#board'));
+  await p.evaluate(()=>{Store.grade('board-2',2);Store.count(true,'s');Store.lesson('board',{done:1});Store.addMine({id:'g1',type:'move',fen:'8/8/8/8/8/8/8/K1k5 w - - 0 1',a:['a1a2'],from:'game',why:'x'})});await p.waitForTimeout(2500);
+  ok('progress saved to the account',await p.evaluate(()=>Store.state)==='account');
+  await p.reload();await p.waitForSelector('#panel .btn');ok('still signed in after a reload',await seen(p)===2);
+  const q=await page({width:390,height:844});await shot(q,'login-m');await enter(q,'a');await q.waitForSelector('#panel .btn');await q.waitForFunction(()=>Store.state==='account');ok('same progress on another device',await seen(q)===2);await shot(q,'login-in-m');ok('fits a phone',await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await p.click('#logout');await p.waitForSelector('#em');ok('log out closes the app',!await p.isVisible('#board'));
+  await enter(p,'b');await p.waitForSelector('#panel .btn');await p.waitForTimeout(1500);ok('second person starts empty in the same browser',await seen(p)===0);
+  const peek=(p,u)=>p.evaluate(u=>firebase.firestore().collection('data/users/'+u).get().then(s=>'read '+s.size,e=>e.code),u);
+  ok('second person cannot read the first',await peek(p,id.a)==='permission-denied');ok('second person cannot write to the first',await p.evaluate(u=>firebase.firestore().collection('data/users/'+u).doc('x').set({a:1}).then(()=>'wrote',e=>e.code),id.a)==='permission-denied');
+  ok('owner can read',/read [1-9]/.test(await peek(q,id.a)));console.log(bad?bad+' failed':'login ok')}
  if(part==='book'){const p=await mk({width:1280,height:800});await p.goto(U+'#book');await p.waitForSelector('#file',{state:'attached'});await p.setInputFiles('#file','/tmp/s.pdf');await p.waitForSelector('#cv',{timeout:15000});await p.waitForTimeout(800);await p.click('[data-act=nextp]');await p.waitForTimeout(500);
   for(const[t,s]of[['wk','g1'],['wq','d1'],['bk','g8'],['bp','f7'],['bp','g7'],['bp','h7']]){await p.click(`#pal [data-t=${t}]`);await sq(p,s)}
   await shot(p,'b1');await p.click('[data-act=bsave]');await move(p,'d1d8');console.log(await p.textContent('#bmsg'));
