@@ -34,11 +34,25 @@ The login is on in this repository. To turn it off, set `LOGIN` in `app/config.j
 
 `node test/t.js login` tests it against the Firebase emulators (`firebase emulators:start --only auth,firestore`, with `firestore.rules`, ports 9099 and 8080).
 
+## Google Drive
+
+"Open from Drive" in the Book view lets each person pick a PDF from their own Drive. The app asks only for the `drive.file` permission, so it can read the files that are picked and nothing else. A file goes straight from Google to the browser.
+
+In the [Google Cloud console](https://console.cloud.google.com), in the same project as Firebase:
+
+1. Enable the Google Picker API and the Google Drive API.
+2. Under Google Auth Platform, fill in the branding, choose External, and publish the app. `drive.file` is a non-sensitive permission.
+3. Under Clients, create a Web application and add the address of the site as an authorised JavaScript origin.
+4. Under Credentials, create an API key. Restrict it to the Google Picker API, and to the site and `https://docs.google.com/*`.
+5. Put the client ID, the key and the project number in `DRIVE` in `app/config.js`. They are not secret.
+
+While `DRIVE` is `null`, the button is hidden.
+
 ## Files
 
 | Path | What it is |
 | --- | --- |
-| `app/` | The whole site: `index.html`, `app.css`, `board.js`, `engine.js`, `store.js`, `reader.js` and `reader.json` (read a diagram on a PDF page), `config.js` and `login.js` (optional login), `app.js`, `lessons.json`, `openings.json`, `vendor/` |
+| `app/` | The whole site: `index.html`, `app.css`, `board.js`, `engine.js`, `store.js`, `reader.js` and `reader.json` (read a diagram on a PDF page), `config.js` and `login.js` (optional login), `drive.js` (PDFs from Google Drive), `app.js`, `lessons.json`, `openings.json`, `vendor/` |
 | `lessons/` | Lesson texts and positions (`lessons.src.js` and `more.src.js` for Step 1, `step2.src.js` to `step5.src.js` for the later steps), and the scripts that work out and check the answers |
 | `test/` | Browser tests that solve the exercises (needs Chrome) |
 

@@ -92,3 +92,4 @@ footer{background:var(--low);color:var(--soft);font-size:13px;padding-block:0 28
 [data-view=book] #panel{height:calc(100vh - 84px);min-height:440px;padding:16px 18px}[data-view=book] #pdf{flex:1;height:auto;min-height:200px}
 [data-view=book] #panel.wide{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 250px}[data-view=book] #panel.wide #tools{grid-column:1/-1}[data-view=book] #panel.wide #pdf{height:100%}[data-view=book] #panel.wide #bmsg{margin:0;align-self:start}}
 @media(min-width:821px){body:not([data-view=book]) #panel.wide{padding:36px 44px;font-size:20px;gap:20px}body:not([data-view=book]) #panel.wide .small,body:not([data-view=book]) #panel.wide .where{font-size:17px}body:not([data-view=book]) #panel.wide .ask{font-size:28px}}
+@container (max-width:585px){#tools .dr{display:none}}

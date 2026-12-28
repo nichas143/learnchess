@@ -9,3 +9,7 @@ const LOGIN={
   messagingSenderId:'1080512897552',
   appId:'1:1080512897552:web:74e5280f8c38bc9bb82095',
 };
+
+// Google Drive settings for "Open from Drive" (see "Google Drive" in README.md). With null there is no Drive button.
+// const DRIVE={clientId:'….apps.googleusercontent.com',apiKey:'…',appId:'1080512897552'};
+const DRIVE=null;
