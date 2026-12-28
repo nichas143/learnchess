@@ -29,7 +29,7 @@ The app can ask for a login, so that only people you add can use it. Their progr
 3. In the project settings, add a web app and copy its `firebaseConfig` values into `app/config.js`. They are not secret.
 4. Under Authentication > Users, add each person with an email and a first password. They can choose their own with "Set a new password".
 
-While `LOGIN` in `app/config.js` is `null`, there is no login. Keep it `null` in the copy that runs as a Claude artifact. The login protects the app's screens and everyone's progress. The lesson files themselves are public in this repository.
+The login is on in this repository. To turn it off, set `LOGIN` in `app/config.js` to `null`. The copy that runs as a Claude artifact must have `null` there. The login protects the app's screens and everyone's progress. The lesson files themselves are public in this repository.
 
 `node test/t.js login` tests it against the Firebase emulators (`firebase emulators:start --only auth,firestore`, with `firestore.rules`, ports 9099 and 8080).
 
