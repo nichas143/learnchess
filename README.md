@@ -16,6 +16,10 @@ npm start
 
 Then open the address it prints. The page has to be served; opening `index.html` directly does not work. There, progress is kept in the browser. When the page runs as a Claude artifact, progress is also saved to your account.
 
+## Host it on Vercel
+
+Import the repository at https://vercel.com/new and deploy. `vercel.json` tells Vercel to serve `app/` as it is, without a build. After that, every push to `main` updates the site. Progress is kept in the browser there.
+
 ## Files
 
 | Path | What it is |
