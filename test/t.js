@@ -9,7 +9,7 @@ const part=process.argv[2];
  const sq=(p,s)=>p.click(`#board [data-s=${s}]`);
  const move=async(p,u)=>{await sq(p,u.slice(0,2));await sq(p,u.slice(2,4));if(u[4])await p.click(`#promo [data-p=${u[4]}]`)};
  const shot=(p,n)=>p.screenshot({path:'/tmp/'+n+'.png'});
- const solve=async(p,q,rt)=>{if(q.type==='pick')await p.click(`#panel [data-i="${q.a}"]`);else if(q.type==='sq'){for(const s of q.a)await sq(p,s);await p.click('[data-act=check]')}else if(q.type==='move'){await move(p,q.a[0]);if(q.next){if(await p.$('[data-act=sure]'))await p.click('[data-v=u]');await p.waitForSelector('.say.ok:has-text("answers")',{timeout:4000});await move(p,q.next[q.a[0]][1][0])}}else for(const m of rt)await move(p,m)};
+ const solve=async(p,q,rt)=>{if(q.type==='pick')await p.click(`#panel [data-i="${q.a}"]`);else if(q.type==='sq'){for(const s of q.a)await sq(p,s);await p.click('[data-act=check]')}else if(q.type==='move'){await move(p,q.a[0]);let u=q.a[0];for(let n=q.next;n&&n[u];){if(await p.$('[data-act=sure]'))await p.click('[data-v=u]');const[r,b,more]=n[u];await p.waitForSelector(`.say.ok:has-text("answers")`,{timeout:4000});u=b[0];n=more;await move(p,u);if(n&&n[u])await p.waitForSelector('.say.ok:has-text("Wait for")',{timeout:3000})}}else for(const m of rt)await move(p,m)};
  if(part==='lessons'){const p=await mk({width:1280,height:800});await p.goto(U);await p.waitForSelector('#panel .btn');await shot(p,'a1');
   const from=+process.argv[3],to=+process.argv[4];
   for(const l of L.slice(from,to)){await p.click(`[data-low="step:${l.step}"]`);await p.click(`[data-low="lesson:${l.id}"]`);
@@ -32,8 +32,8 @@ const part=process.argv[2];
    console.log((await p.textContent('#panel')).slice(0,160));await p.goto(U+'#progress');await p.waitForTimeout(400);await p.screenshot({path:'/tmp/pr.png',fullPage:true})}
  }
  // two-move exercises: wrong second move, hint, Show me before and after the first move, mirrored review, Step switch
- if(part==='two'){const p=await mk({width:1280,height:800});await p.goto(U);await p.waitForSelector('#path');
-  const go=async(id,i)=>{await p.evaluate(([id,i])=>{const d=JSON.parse(localStorage['chess-steps']||'{"cards":{},"seen":{},"mine":{},"log":{}}');d.seen[id]={i,t:Date.now()};localStorage['chess-steps']=JSON.stringify(d);localStorage.mockdb='{}'},[id,i]);await p.goto(U+'#learn');await p.reload();await p.waitForSelector('#path');await p.click('[data-low="step:2"]');await p.click(`[data-low="lesson:${id}"]`)};
+ if(part==='two'){const p=await mk({width:1280,height:800});await p.goto(U);await p.waitForSelector('.path');
+  const go=async(id,i)=>{await p.evaluate(([id,i])=>{const d=JSON.parse(localStorage['chess-steps']||'{"cards":{},"seen":{},"mine":{},"log":{}}');d.seen[id]={i,t:Date.now()};localStorage['chess-steps']=JSON.stringify(d);localStorage.mockdb='{}'},[id,i]);await p.goto(U+'#learn');await p.reload();await p.waitForSelector('.path');await p.click('[data-low="step:2"]');await p.click(`[data-low="lesson:${id}"]`)};
   const Q=id=>L.flatMap(l=>l.items).find(q=>q.id===id),txt=()=>p.textContent('#panel .say');
   await shot(p,'s1');let q=Q('nfork-1');await go('nfork',0);await shot(p,'s2');await move(p,'d5c7');console.log('wrong first:',await txt());await p.waitForTimeout(1200);
   await move(p,q.a[0]);console.log(await txt());await p.waitForSelector('text=answers');await shot(p,'s3');console.log(await txt());await p.click('[data-act=hint]');console.log(await txt());

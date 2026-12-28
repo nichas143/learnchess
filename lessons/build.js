@@ -55,7 +55,7 @@ const out=all.map(l=>({id:l.id,step:1,title:l.title,about:l.about,keys:l.keys,it
  q.fen=full(q.fen);q.a=a;q.id=id;if(q.goal&&q.goal.stars){q.stars=q.goal.stars;if(q.goal.safe)q.safe=1}
  const g=q.goal||{};q.kind=Object.keys(g)[0]||'';if(q.kind=='attack'||q.kind=='save')q.target=g[q.kind];delete q.goal;delete q.bestUci;return q})}));
 // made by steps.js
-for(const l of [2,3].flatMap(n=>JSON.parse(fs.readFileSync(`step${n}.json`)))){if(out.some(x=>x.id===l.id))bad(l.id,'lesson id used twice');out.push(l)}
+for(const l of [2,3,4,5].filter(n=>fs.existsSync(`step${n}.json`)).flatMap(n=>JSON.parse(fs.readFileSync(`step${n}.json`)))){if(out.some(x=>x.id===l.id))bad(l.id,'lesson id used twice');out.push(l)}
 fs.writeFileSync('need.json',JSON.stringify(need));
 fs.writeFileSync('../app/lessons.json','{"version":1,"lessons":[\n'+out.map(l=>JSON.stringify({...l,items:undefined}).slice(0,-1)+',"items":[\n'+l.items.map(i=>JSON.stringify(i)).join(',\n')+'\n]}').join(',\n')+'\n]}\n');
 console.log(out.length,'lessons',out.flatMap(l=>l.items).filter(i=>i.type!='read').length,'exercises',err,'errors');

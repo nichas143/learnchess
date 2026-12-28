@@ -2,7 +2,7 @@
 
 A chess trainer for beginners that runs in the browser.
 
-- **Learn**: 47 short lessons with 303 exercises (Steps 1 to 3), some of them two moves deep
+- **Learn**: 81 short lessons with 466 exercises (Steps 1 to 5), some of them two to four moves deep. Steps 4 and 5 each have two parts, A and B
 - **Review**: spaced repetition, mixed across lessons, sometimes mirrored
 - **Play**: games against Stockfish, with hints and warnings about big mistakes
 - **Book**: open your own PDF beside the board, set up a position, play it or save it for review
@@ -21,7 +21,7 @@ Then open the address it prints. The page has to be served; opening `index.html`
 | Path | What it is |
 | --- | --- |
 | `app/` | The whole site: `index.html`, `app.css`, `board.js`, `engine.js`, `store.js`, `app.js`, `lessons.json`, `vendor/` |
-| `lessons/` | Lesson texts and positions (`lessons.src.js` and `more.src.js` for Step 1, `step2.src.js` and `step3.src.js` for the later steps), and the scripts that work out and check the answers |
+| `lessons/` | Lesson texts and positions (`lessons.src.js` and `more.src.js` for Step 1, `step2.src.js` to `step5.src.js` for the later steps), and the scripts that work out and check the answers |
 | `test/` | Browser tests that solve the exercises (needs Chrome) |
 
 ## Change a lesson
@@ -32,7 +32,7 @@ Then open the address it prints. The page has to be served; opening `index.html`
 4. If you added a "best move" exercise, run `npm run best` and then `npm run build` again
 5. `npm run audit` lists accepted moves that lose material
 
-For Steps 2 and 3, edit `lessons/step2.src.js` or `lessons/step3.src.js` and run `npm run steps`. It takes a few minutes, because Stockfish checks every tactic, picks the opponent's reply and finds the accepted follow-ups. To run one step in parallel parts, use `node steps.js 3 0 4` to `node steps.js 3 3 4` and then `node steps.js 3 join`. King and pawn endings are solved exactly by `lessons/kpk.js`. `lessons/tools/find.js` searches for new positions by theme.
+For Steps 2 to 5, edit `lessons/step2.src.js` to `lessons/step5.src.js` and run `npm run steps`. It takes a few minutes, because Stockfish checks every tactic, picks the opponent's reply and finds the accepted follow-ups. To run one step in parallel parts, use `node steps.js 3 0 4` to `node steps.js 3 3 4` and then `node steps.js 3 join`. King and pawn endings are solved exactly by `lessons/kpk.js`. `lessons/tools/find.js` searches for new tactics by theme, and `lessons/tools/endgame.js` for endings with only one good move.
 
 Saved progress is tied to lesson and exercise ids, so add new exercises at the end of a lesson.
 

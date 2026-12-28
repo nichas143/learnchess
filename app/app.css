@@ -56,10 +56,10 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--go);flex:none}
 /* lower band */
 #low{background:var(--low);padding-block:36px 44px}#low>div{max-width:1230px;margin:auto}#low h2{font-size:28px;margin-bottom:18px}
 .steps h2{margin:0 auto 0 0}.steps{margin-bottom:14px}
-#path{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:0 28px;list-style:none;padding:0}
-#path li{margin:0}#path button{width:100%;text-align:left;background:none;border:0;border-top:1.5px solid var(--line);padding:14px 0;display:grid;grid-template-columns:40px 1fr;gap:12px;align-items:center;min-height:80px}
-#path button:hover strong{text-decoration:underline}#path strong{display:block;font-size:17px}#path svg{width:40px;height:40px;background:var(--sl);border-radius:8px}
-#path .m{height:5px;border-radius:3px;background:var(--line);margin-top:6px;overflow:hidden}#path .m i{display:block;height:100%;background:var(--go)}
+.path{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:0 28px;list-style:none;padding:0}
+.path li{margin:0}.path button{width:100%;text-align:left;background:none;border:0;border-top:1.5px solid var(--line);padding:14px 0;display:grid;grid-template-columns:40px 1fr;gap:12px;align-items:center;min-height:80px}
+.path button:hover strong{text-decoration:underline}.path strong{display:block;font-size:17px}.path svg{width:40px;height:40px;background:var(--sl);border-radius:8px}
+.path .m{height:5px;border-radius:3px;background:var(--line);margin-top:6px;overflow:hidden}.path .m i{display:block;height:100%;background:var(--go)}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:36px}
 .br{display:grid;grid-template-columns:minmax(0,11em) 1fr 5.5em;gap:12px;align-items:center;padding:6px 0;font-size:15px}.br span:last-child{text-align:right;color:var(--soft)}.br div{height:14px;border-radius:4px;background:var(--line);overflow:hidden}.br div i{display:block;height:100%;background:var(--go)}
 .big{font:700 44px/1 "Familjen Grotesk",sans-serif}
@@ -70,3 +70,5 @@ footer{background:var(--low);color:var(--soft);font-size:13px;padding-block:0 28
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .br+h3{margin-top:22px}
 @media(max-width:480px){.steps h2{width:100%}}
+
+.part{margin:26px 0 10px}@media(max-width:480px){.steps{gap:6px}.steps .btn{padding:8px 11px}}
