@@ -28,6 +28,15 @@ const Reader=(()=>{
       q=tune(q,t.s*k/60);f=fit(big,T,q);sh=fit(big,T,q,1);const m=t.s*k/12,out=px<Math.min(q[0][0],q[3][0])-m||px>Math.max(q[1][0],q[2][0])+m||py<Math.min(q[0][1],q[1][1])-m||py>Math.max(q[2][1],q[3][1])+m;if(out)continue;
       if(!best||sh*100+f/4>best.sh*100+best.f/4)best={f,q,sh}}
     return best&&best.f>7&&best.sh>.85?best:null}
+  // Quick search for every board on a page, for the dark page and to see if a book marks Black with a dot.
+  // Looks for connected patches of ink that are large enough, and tests points inside them. Slow, so the app runs it in a worker.
+  function boards(big,found=()=>{}){const{g,k}=shrink(big,480),W=Math.ceil(g.w/4),H=Math.ceil(g.h/4),m=new Uint8Array(W*H),out=[];
+    for(let y=0;y<g.h;y++)for(let x=0;x<g.w;x++)if(g.d[y*g.w+x]<235)m[(y>>2)*W+(x>>2)]=1;
+    const pts=[];for(let i=0;i<m.length;i++)if(m[i]===1){const q=[i];m[i]=2;let x0=W,x1=0,y0=H,y1=0;for(let j=0;j<q.length;j++){const c=q[j],x=c%W,y=c/W|0;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const u=x+a,v=y+b;if(u>=0&&v>=0&&u<W&&v<H&&m[v*W+u]===1){m[v*W+u]=2;q.push(v*W+u)}}}
+      const w=(x1-x0+1)*4,h=(y1-y0+1)*4;if(w<44||h<44)continue;const r=w/h;if(r>.75&&r<1.33)pts.push([(x0+x1+1)*2,(y0+y1+1)*2]);else{const st=Math.max(44,Math.min(w,h)*.6);for(let y=y0*4+st/2;y<y1*4+4;y+=st)for(let x=x0*4+st/2;x<x1*4+4;x+=st)pts.push([x,y])}}
+    const inside=(q,x,y)=>x>q[0][0]&&x<q[1][0]&&y>q[0][1]&&y<q[3][1];
+    for(const[x,y]of pts.slice(0,60)){if(out.some(q=>inside(q,x*k,y*k)))continue;const f=find(big,x*k,y*k);if(f&&!out.some(q=>inside(q,(f.q[0][0]+f.q[2][0])/2,(f.q[0][1]+f.q[2][1])/2))){out.push(f.q);found(f.q)}}
+    return out}
   // 64 squares, a8 first, each N*N numbers: 0 = ink, 1 = paper
   function cells(g,q){const out=[],at=(u,t)=>[(1-t)*((1-u)*q[0][0]+u*q[1][0])+t*((1-u)*q[3][0]+u*q[2][0]),(1-t)*((1-u)*q[0][1]+u*q[1][1])+t*((1-u)*q[3][1]+u*q[2][1])],px=(x,y)=>{x=Math.max(0,Math.min(g.w-1.001,x));y=Math.max(0,Math.min(g.h-1.001,y));const a=x|0,b=y|0,u=x-a,t=y-b,i=b*g.w+a,d=g.d;return(1-t)*((1-u)*d[i]+u*d[i+1])+t*((1-u)*d[i+g.w]+u*d[i+g.w+1])};
     const M=Math.max(2,Math.min(5,Math.ceil((q[1][0]-q[0][0])/8/N*1.5))),all=[];
@@ -44,8 +53,11 @@ const Reader=(()=>{
     for(let y=y0;y+r<=y1;y+=2)for(let x=x0;x+r<=x1;x+=2){let n=0,ink=0;for(let i=0;i<r;i++)for(let j=0;j<r;j++){n++;if(g.d[(y+i)*g.w+x+j]<150)ink++}if(ink/n>.75){
       // it must be a blob, not the edge of a long shape: paper above, below and to the right
       const pale=(x,y)=>x>=g.w||y<0||y>=g.h||g.d[Math.round(y)*g.w+Math.round(x)]>170;if(pale(x+r/2,y-r*1.3)&&pale(x+r/2,y+r*2.3)&&pale(x+r*2.3,y+r/2))return true}}return false}
+  // clean paper in the middle: empty, whatever the frame of the board looks like at the rim
+  const blank=c=>{for(let i=4;i<N-4;i++)for(let j=4;j<N-4;j++)if(c[i*N+j]<.86)return false;return true};
   // everything together: {q, turn, squares:[{s:'a8',p:'k',sure}...]} or null
-  function read(g,net,x,y){const b=find(g,x,y);if(!b)return null;return{q:b.q,turn:dot(g,b.q)?'b':'w',squares:cells(g,b.q).map((c,i)=>({s:'abcdefgh'[i%8]+(8-(i>>3)),...name(net,c)}))}}
-  return{N,grey,find,cells,fit,sums,unpack,name,dot,read};
+  function read(g,net,x,y){const b=find(g,x,y);if(!b)return null;return{q:b.q,dot:dot(g,b.q),squares:cells(g,b.q).map((c,i)=>({s:'abcdefgh'[i%8]+(8-(i>>3)),...(blank(c)?{p:'.',sure:1}:name(net,c))}))}}
+  return{N,grey,find,cells,fit,sums,unpack,name,dot,read,boards};
 })();
 if(typeof module!=='undefined')module.exports=Reader;
+else if(typeof document==='undefined')onmessage=e=>{const g=e.data;Reader.boards(g,q=>postMessage({q,dot:Reader.dot(g,q)}));postMessage({done:1})};

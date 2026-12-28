@@ -8,8 +8,9 @@
     "best": "cd lessons && node best.js",
     "build": "cd lessons && node build.js",
     "steps": "cd lessons && node steps.js 2 && node steps.js 3 && node steps.js 4 && node steps.js 5 && node build.js",
+    "openings": "cd lessons && node openings.js",
     "audit": "cd lessons && node audit.js",
-    "test": "node test/t.js review && node test/t.js read && node test/t.js lessons 0 6 && node test/t.js lessons 6 12 && node test/t.js lessons 12 17 && node test/t.js two && node test/t.js lessons 17 24 && node test/t.js lessons 24 30 && node test/t.js lessons 30 40 && node test/t.js lessons 40 50 && node test/t.js lessons 50 65 && node test/t.js lessons 65 81"
+    "test": "node test/t.js review && node test/t.js read && node test/t.js wide && node test/t.js shelf && node test/t.js openings && node test/t.js lessons 0 6 && node test/t.js lessons 6 12 && node test/t.js lessons 12 17 && node test/t.js two && node test/t.js lessons 17 24 && node test/t.js lessons 24 30 && node test/t.js lessons 30 40 && node test/t.js lessons 40 50 && node test/t.js lessons 50 65 && node test/t.js lessons 65 81"
   },
   "devDependencies": { "chess.js": "1.4.0", "playwright-core": "^1.50.0" }
 }

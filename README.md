@@ -3,9 +3,10 @@
 A chess trainer for beginners that runs in the browser.
 
 - **Learn**: 81 short lessons with 466 exercises (Steps 1 to 5), some of them two to four moves deep. Steps 4 and 5 each have two parts, A and B
+- **Openings**: 4 openings with 13 lines. Learn the idea of each move, play the line from memory, and play on against the engine
 - **Review**: spaced repetition, mixed across lessons, sometimes mirrored
 - **Play**: games against Stockfish, with hints and warnings about big mistakes
-- **Book**: open your own PDF beside the board, tap a diagram to put its position on the board, play it, save it for review, or reopen it from your list of studied positions
+- **Book**: open your own PDFs beside the board (they stay in the browser), tap a diagram to put its position on the board, play it, save it for review, or reopen it from your list of studied positions
 - **Progress**: what sticks, what is due, and how well you judge your own answers
 
 ## Run it
@@ -37,7 +38,7 @@ The login is on in this repository. To turn it off, set `LOGIN` in `app/config.j
 
 | Path | What it is |
 | --- | --- |
-| `app/` | The whole site: `index.html`, `app.css`, `board.js`, `engine.js`, `store.js`, `reader.js` and `reader.json` (read a diagram on a PDF page), `config.js` and `login.js` (optional login), `app.js`, `lessons.json`, `vendor/` |
+| `app/` | The whole site: `index.html`, `app.css`, `board.js`, `engine.js`, `store.js`, `reader.js` and `reader.json` (read a diagram on a PDF page), `config.js` and `login.js` (optional login), `app.js`, `lessons.json`, `openings.json`, `vendor/` |
 | `lessons/` | Lesson texts and positions (`lessons.src.js` and `more.src.js` for Step 1, `step2.src.js` to `step5.src.js` for the later steps), and the scripts that work out and check the answers |
 | `test/` | Browser tests that solve the exercises (needs Chrome) |
 
@@ -52,6 +53,10 @@ The login is on in this repository. To turn it off, set `LOGIN` in `app/config.j
 For Steps 2 to 5, edit `lessons/step2.src.js` to `lessons/step5.src.js` and run `npm run steps`. It takes a few minutes, because Stockfish checks every tactic, picks the opponent's reply and finds the accepted follow-ups. To run one step in parallel parts, use `node steps.js 3 0 4` to `node steps.js 3 3 4` and then `node steps.js 3 join`. King and pawn endings are solved exactly by `lessons/kpk.js`. `lessons/tools/find.js` searches for new tactics by theme, and `lessons/tools/endgame.js` for endings with only one good move.
 
 Saved progress is tied to lesson and exercise ids, so add new exercises at the end of a lesson.
+
+## Change an opening
+
+Edit `lessons/openings.src.js`, then run `npm run openings`. It checks every move and writes `app/openings.json`. `cd lessons && node openings.js check` also lets Stockfish look at the lines. Add new lines at the end of an opening, and keep the ids.
 
 ## Third-party parts
 

@@ -203,12 +203,14 @@ function review(){
   renderHow()}
 function begin(ids,extra){R={q:ids.map(id=>({id})),i:0,n:0,ok:0,extra};review()}
 function reviewItem(){const it=R.q[R.i],q0=all(it.id);if(!q0){R.i++;return review()}
-  if(it.m===undefined)it.m=canMirror(q0)&&Math.random()<.5;const q=it.m?mirror(q0):q0,left=R.q.length-R.i;
-  exercise(q,{generic:true,ask:!it.retry&&Store.pref('conf')!==false,where:`<div class="where"><span>${R.extra?'Mixed practice':'Review'}</span><span>${left} left</span></div><div class="prog" aria-hidden="true">${R.q.map((x,i)=>`<i class="${i===R.i?'c':x.r===0?'w':x.r?'d':''}"></i>`).join('')}</div>`,
+  if(it.m===undefined)it.m=q0.type!=='line'&&canMirror(q0)&&Math.random()<.5;const q=it.m?mirror(q0):q0,left=R.q.length-R.i;
+  const host={generic:true,ask:!it.retry&&Store.pref('conf')!==false,where:`<div class="where"><span>${R.extra?'Mixed practice':'Review'}</span><span>${left} left</span></div><div class="prog" aria-hidden="true">${R.q.map((x,i)=>`<i class="${i===R.i?'c':x.r===0?'w':x.r?'d':''}"></i>`).join('')}</div>`,
     grade:r=>{it.r=r.ok?1:0;let c=S.cards[it.id];if(!it.retry){R.n++;if(r.ok)R.ok++;Store.count(r.ok,r.sure);if(!R.extra||!r.ok||c.due<=Store.day())c=Store.grade(it.id,r.g)}
       const again=!r.ok&&(it.retry||0)<2;if(again)R.q.splice(Math.min(R.q.length,R.i+4),0,{id:it.id,retry:(it.retry||0)+1});badge();
       return(it.m?'This was the mirror image of the position you learned. ':'')+(again?'You will see it again in a moment.':!r.ok?'Leave it for today. It comes back tomorrow.':R.extra?'':`Next time in ${c.ivl} ${c.ivl===1?'day':'days'}.`)},
-    end:()=>{R.i++;if(R.i>=R.q.length)R.done=1;review()}})}
+    end:()=>{R.i++;if(R.i>=R.q.length)R.done=1;if(view==='review')review()}};
+  if(q.type!=='line')return exercise(q,host);
+  if(O&&O.host&&O.host.it===it)return drawLine();const w=host.where,{o}=LINE[it.id];startLine(it.id,'test',{...host,it,where:()=>`${w}<p><b>${esc(o.name)}: ${esc(LINE[it.id].l.name)}</b>, you are ${SIDE[o.side]}</p>`})}
 function renderHow(){low.innerHTML=`<div><h2>Why review works this way</h2><div class="cols">${[['Remember, do not reread','You find the move yourself each time. Bringing something back from memory strengthens it far more than seeing it again.'],['Spaced out','A right answer pushes a position further away: 1 day, 3 days, about a week, then weeks. A mistake brings it back tomorrow.'],['Mixed up','Mates, trades and rules come in random order, as they do in a real game.'],['Know what you know','You say how sure you are first. Progress shows if your feeling can be trusted.']].map(([h,p])=>`<div><h3>${h}</h3><p>${p}</p></div>`).join('')}</div></div>`}
 
 /* ---------- play ---------- */
@@ -289,62 +291,138 @@ function book(){tok++;$('bar').hidden=true;$('pal').hidden=false;const s=Store.p
 const mini=f=>{let h='';load(f).board().forEach((r,y)=>r.forEach((p,x)=>{if((x+y)%2)h+=`<rect x="${x*40}" y="${y*40}" width="40" height="40"/>`;if(p)h+=`<use href="#${p.color+p.type}" x="${x*40}" y="${y*40}" width="40" height="40"/>`}));return`<svg viewBox="0 0 320 320" aria-hidden="true">${h}</svg>`};
 const when=t=>{const d=Store.day(new Date(t));return d===Store.day()?'today':d===Store.plus(-1)?'yesterday':new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short'})};
 const fixed=()=>{if(B.cur)Store.restudy(B.cur,{f:toFen()});if(B.cur)renderBookLow()};
-lowActs.study=id=>{const x=S.studied[id];if(!x)return;picking++;B.old=null;B.rec=false;B.check=[];B.no=0;B.tool='move';fromFen(x.f);B.cur=id;
+lowActs.study=async id=>{const x=S.studied[id];if(!x)return;const k=x.b!==title&&shelf().find(b=>b.name===x.b);if(k)await openBook(k.id,x.p);if(view!=='book')return;picking++;B.old=null;B.ask=false;B.rec=false;B.check=[];B.no=0;B.tool='move';fromFen(x.f);B.cur=id;
   if(PDF&&x.b===title&&x.p!==pg&&x.p<=PDF.numPages)turnTo(x.p);else outline();B.msg=`This position is from page ${x.p}${x.b?' of '+x.b:''}. ${SIDE[B.turn]} is to move.`;drawSetup();drawMsg();$('board').scrollIntoView({block:'nearest'})};
 lowActs.unstudy=id=>{Store.restudy(id,{gone:1});if(B.cur===id)B.cur=null;renderBookLow()};
 lowActs.allstudy=()=>{B.all=!B.all;renderBookLow()};
 function renderBookLow(){const it=Object.entries(S.studied).filter(([,x])=>!x.gone).sort((a,b)=>b[1].t-a[1].t);
-  low.innerHTML=(it.length?`<div><h2>Recently studied</h2><p class="small" style="margin-top:6px">Every diagram you tap is kept here, up to the newest 100. It is part of your own progress.</p><ul class="studied">${it.slice(0,B.all?100:12).map(([i,x])=>`<li><button type="button" data-low="study:${i}" aria-label="Open the position from page ${x.p}, ${when(x.t)}">${mini(x.f)}</button><span title="${esc(x.b)}">Page ${x.p}, ${when(x.t)}</span><button type="button" class="link" data-low="unstudy:${i}" aria-label="Remove the position from page ${x.p}">Remove</button></li>`).join('')}</ul>${it.length>12?`<button type="button" class="btn" data-low="allstudy:">${B.all?'Show fewer':`Show all ${it.length}`}</button>`:''}</div>`:'')+
-   '<div><h2>Work through your own book here</h2><div class="cols"><div><h3>1. Open the PDF</h3><p>It stays on this device and is not uploaded. The app remembers the file and the page in this browser.</p></div><div><h3>2. Set up a diagram</h3><p>Tap a diagram on the page. The app reads it and puts the position on the board. Compare the two, and correct a piece with the buttons under the board.</p></div><div><h3>3. Play it or keep it</h3><p>Try it against the engine, or save it with your answer. Saved positions join your Review.</p></div></div></div>'}
+  const bk=shelf().sort((a,b)=>b.t-a.t);
+  low.innerHTML=(bk.length?`<div><h2>Your books</h2><p class="small" style="margin-top:6px">Books stay in this browser on this device. They are not uploaded.</p><ul class="books">${bk.map(b=>`<li><span><strong>${esc(b.name)}</strong><span class="small">Page ${b.p} of ${b.n}, ${mb(b.size)}</span></span>${b.id===bookId?'<span class="small">Open now</span>':`<button type="button" class="btn" data-low="book:${esc(b.id)}" aria-label="Open ${esc(b.name)}">Open</button>`}<button type="button" class="link" data-low="dropbook:${esc(b.id)}" aria-label="Remove ${esc(b.name)} from the shelf">Remove</button></li>`).join('')}</ul></div>`:'')+(it.length?`<div><h2>Recently studied</h2><p class="small" style="margin-top:6px">Every diagram you tap is kept here, up to the newest 100. It is part of your own progress.</p><ul class="studied">${it.slice(0,B.all?100:12).map(([i,x])=>`<li><button type="button" data-low="study:${i}" aria-label="Open the position from page ${x.p}, ${when(x.t)}">${mini(x.f)}</button><span title="${esc(x.b)}">Page ${x.p}, ${when(x.t)}</span><button type="button" class="link" data-low="unstudy:${i}" aria-label="Remove the position from page ${x.p}">Remove</button></li>`).join('')}</ul>${it.length>12?`<button type="button" class="btn" data-low="allstudy:">${B.all?'Show fewer':`Show all ${it.length}`}</button>`:''}</div>`:'')+
+   '<div><h2>Work through your own book here</h2><div class="cols"><div><h3>1. Open the PDF</h3><p>It stays on this device and is not uploaded. The app keeps the book and your page in this browser, so you can have several books at hand.</p></div><div><h3>2. Set up a diagram</h3><p>Tap a diagram on the page. The app reads it and puts the position on the board. Compare the two, and correct a piece with the buttons under the board.</p></div><div><h3>3. Play it or keep it</h3><p>Try it against the engine, or save it with your answer. Saved positions join your Review.</p></div></div></div>'}
 function drawSetup(){Store.pref('setup',toFen());
   if(B.rec){B.check=[];board.set({fen:toFen(),flip:B.turn==='b',movable:B.turn,dots:s=>moves(load(toFen()),s).map(m=>m.to),legal:(f,t)=>moves(load(toFen()),f).some(m=>m.to===t),onMove:record})}
   else if(B.tool==='move')board.set({fen:toFen(),marks:B.check||[],movable:'any',free:true,onMove:(f,t)=>{B.cur=null;B.pos[t]=B.pos[f];delete B.pos[f];drawSetup()},onOff:s=>{delete B.pos[s];drawSetup();fixed()}});
   else board.set({fen:toFen(),marks:B.check||[],onTap:s=>{if(B.tool==='x'||B.pos[s]===B.tool)delete B.pos[s];else B.pos[s]=B.tool;drawSetup();fixed()}});
   const T=(t,h,l,c='')=>`<button type="button" data-t="${t}" class="${c}" aria-label="${l}" aria-pressed="${B.tool===t}">${h}</button>`;
   $('pal').innerHTML=B.rec?'':['w','b'].map(c=>[...'kqrbnp'].map(p=>T(c+p,pieceSvg(c+p),(c==='w'?'white ':'black ')+NAMES[p])).join('')).join('')+T('move','Move','move pieces','t')+T('x','Erase','erase','t')+`<button type="button" class="t" data-c="empty">Clear</button><button type="button" class="t" data-c="start">Starting position</button>`;$('pal').hidden=B.rec;
-  under(`${SIDE[B.turn]} to move`,B.rec?'':'<button type="button" id="side">Change side to move</button>');if($('side'))$('side').onclick=()=>{B.turn=op(B.turn);B.msg='';drawSetup();drawMsg();fixed()}}
-$('pal').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.t)B.tool=b.dataset.t;if(b.dataset.c){B.check=[];B.cur=null}if(b.dataset.c==='empty')B.pos={};if(b.dataset.c==='start')fromFen(STARTS[0][1]);B.msg='';drawSetup();drawMsg()});
-function drawMsg(){const r=$('bmsg');if(!r)return;r.innerHTML=(B.msg?`<div class="say ${B.no?'no':''}">${esc(B.msg)}</div>`:'')+`<div class="row" style="margin-top:10px">${B.rec?btn('cancel','Cancel'):btn('bplay','Play it','go')+btn('bsave','Save for review')+(B.old?btn('bundo','Undo'):'')}</div>`}
+  under(B.ask?'Who is to move?':`${SIDE[B.turn]} to move`,B.rec?'':'<button type="button" id="side">Change side to move</button>');if($('side'))$('side').onclick=()=>{B.ask=false;B.turn=op(B.turn);B.msg='';drawSetup();drawMsg();fixed()}}
+$('pal').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.t)B.tool=b.dataset.t;if(b.dataset.c){B.check=[];B.cur=null;B.ask=false}if(b.dataset.c==='empty')B.pos={};if(b.dataset.c==='start')fromFen(STARTS[0][1]);B.msg='';drawSetup();drawMsg()});
+function answerSide(t){B.ask=false;B.turn=t;B.msg=`${SIDE[t]} is to move. Compare the board with the book.`;drawSetup();drawMsg();fixed()}
+function drawMsg(){const r=$('bmsg');if(!r)return;r.innerHTML=(B.ask?`<div class="say"><b>Who is to move?</b>${esc(B.msg)}</div><div class="row" style="margin-top:10px">${btn('askw','White','go')}${btn('askb','Black','go')}</div>`:B.msg?`<div class="say ${B.no?'no':''}">${esc(B.msg)}</div>`:'')+`<div class="row" style="margin-top:10px">${B.rec?btn('cancel','Cancel'):btn('bplay','Play it','go')+btn('bsave','Save for review')+(B.old?btn('bundo','Undo'):'')}</div>`}
 function drawBook(){const ico=(act,sign,name,x='')=>btn(act,`<span aria-hidden="true">${sign}</span>`,'ico',`aria-label="${name}" title="${name}" ${x}`);
   frame(`<div id="tools"><div class="row"><label class="btn" for="file">${PDF?'<span class="xs">Open </span><span class="xl">another </span>PDF':'Open your PDF'}</label><input type="file" id="file" accept="application/pdf,.pdf" style="position:absolute;opacity:0;width:1px;height:1px">
-   ${PDF?`${ico('prev','←','Previous page',pg<2?'disabled':'')}<input type="text" inputmode="numeric" id="pgn" aria-label="Page" value="${pg}"><span class="small">of ${PDF.numPages}</span>${ico('nextp','→','Next page',pg>=PDF.numPages?'disabled':'')}${ico('zout','−','Smaller')}${ico('zin','+','Larger')}`:''}</div></div>
-   ${PDF?'<div id="pdf"><div id="pg"><canvas id="cv"></canvas><svg id="sel" aria-hidden="true"></svg></div></div>':`<div id="pst"><h2>Your book beside the board</h2><p style="margin-top:12px">Open a chess book from this device and tap a diagram. The position appears on the board, and you can practise it.</p></div>`}<div id="bmsg" class="push" aria-live="polite"></div>`);
-  drawMsg();$('file').onchange=e=>{const f=e.target.files[0];if(f)openPdf(f,1,true)};
+   ${PDF?`${ico('prev','←','Previous page',pg<2?'disabled':'')}<input type="text" inputmode="numeric" id="pgn" aria-label="Page" value="${pg}"><span class="small">of ${PDF.numPages}</span>${ico('nextp','→','Next page',pg>=PDF.numPages?'disabled':'')}${ico('zout','−','Smaller')}${ico('zin','+','Larger')}${ico('pdark','◐','Dark page',`aria-pressed="${!!Store.pref('pdfdark')}"`)}`:''}</div></div>
+   ${PDF?'<div id="pdf"><div id="pg"><canvas id="cv"></canvas><svg id="dim" aria-hidden="true"></svg><svg id="sel" aria-hidden="true"></svg></div></div>':`<div id="pst"><h2>Your book beside the board</h2><p style="margin-top:12px">Open a chess book from this device and tap a diagram. The position appears on the board, and you can practise it.</p></div>`}<div id="bmsg" class="push" aria-live="polite"></div>`);
+  drawMsg();$('file').onchange=e=>{const f=e.target.files[0];if(f)addBook(f)};
   if($('cv'))$('cv').onclick=e=>readAt(e.offsetX/$('cv').clientWidth,e.offsetY/$('cv').clientHeight);
   if($('pgn'))$('pgn').onchange=e=>turnTo(+e.target.value||pg);
   acts={prev:()=>turnTo(pg-1),nextp:()=>turnTo(pg+1),zin:()=>{zoom=Math.min(4,zoom*1.3);page()},zout:()=>{zoom=Math.max(.6,zoom/1.3);page()},
-    bundo:()=>{if(B.cur&&B.fresh)lowActs.unstudy(B.cur);B.cur=null;B.pos=B.old.pos;B.turn=B.old.turn;B.old=null;B.check=[];B.msg='';B.no=0;outline();drawSetup();drawMsg()},
-    bplay:()=>{const p=legalPos();if(p){B.msg=p;B.no=1;return drawMsg()}startGame({fen:toFen(),me:B.turn,name:'From your book'});location.hash='play'},
-    bsave:()=>{const p=legalPos();if(p){B.msg=p;B.no=1;return drawMsg()}B.rec=true;B.no=0;B.msg='Now play the answer on the board.';drawSetup();drawMsg()},cancel:()=>{B.rec=false;B.msg='';drawSetup();drawMsg()}};
-  if(PDF)page();else restorePdf()}
+    pdark:b=>{const on=!Store.pref('pdfdark');Store.pref('pdfdark',on);b.setAttribute('aria-pressed',on);dim()},askw:()=>answerSide('w'),askb:()=>answerSide('b'),
+    bundo:()=>{B.ask=false;if(B.cur&&B.fresh)lowActs.unstudy(B.cur);B.cur=null;B.pos=B.old.pos;B.turn=B.old.turn;B.old=null;B.check=[];B.msg='';B.no=0;outline();drawSetup();drawMsg()},
+    bplay:()=>{if(B.ask)return drawMsg(1);const p=legalPos();if(p){B.msg=p;B.no=1;return drawMsg()}startGame({fen:toFen(),me:B.turn,name:'From your book'});location.hash='play'},
+    bsave:()=>{if(B.ask)return drawMsg(1);const p=legalPos();if(p){B.msg=p;B.no=1;return drawMsg()}B.rec=true;B.no=0;B.msg='Now play the answer on the board.';drawSetup();drawMsg()},cancel:()=>{B.rec=false;B.msg='';drawSetup();drawMsg()}};
+  if(PDF){page();watch.disconnect();watch.observe($('pdf'))}else restorePdf()}
+let seenW=0,wait=0;const watch=new ResizeObserver(e=>{const w=Math.round(e[0].contentRect.width);if(w===seenW||!$('pdf'))return;seenW=w;clearTimeout(wait);wait=setTimeout(()=>{if(PDF&&$('cv'))page()},150)});
+new ResizeObserver(()=>panel.classList.toggle('wide',panel.clientWidth>1080)).observe(panel);
 function record(f,t,p){const fen=toFen(),c=load(fen),m=tryMove(c,f,t,p);if(!m){B.no=1;B.msg=illegal(load(fen),f,t);drawSetup();return drawMsg()}
   Store.addMine({id:'b'+Date.now().toString(36),type:'move',kind:'own',from:'book',fen,a:[uci(m)],ask:`From your book. ${SIDE[B.turn]} to move. Find the move.`,hint:`Look at the ${NAMES[m.piece]} on ${m.from}.`,why:`The answer you saved is ${m.san}.`});
   B.rec=false;B.no=0;B.msg=`Saved with the answer ${m.san}. It comes back in Review tomorrow.`;drawSetup();drawMsg()}
-function idb(mode,fn){return new Promise((ok,no)=>{const r=indexedDB.open('chess-book',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onerror=()=>no(r.error);r.onsuccess=()=>{const t=r.result.transaction('f',mode),q=fn(t.objectStore('f'));t.oncomplete=()=>{r.result.close();ok(q.result)};t.onerror=()=>{r.result.close();no(t.error)}}})}
-let tried=false;async function restorePdf(){if(tried)return;tried=true;try{const f=await idb('readonly',s=>s.get('pdf'+Store.who));if(f&&!PDF)openPdf(f,Store.pref('page')||1,false)}catch{}}
-async function openPdf(f,n,save){const st=t=>{if(view==='book'){if($('pst'))$('pst').innerHTML=`<p>${esc(t)}</p>`;else{B.msg=t;drawMsg()}}};st('Opening the book…');
+function idb(mode,fn){return new Promise((ok,no)=>{const r=indexedDB.open('chess-book',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onerror=()=>no(r.error);r.onsuccess=()=>{const t=r.result.transaction('f',mode),q=(()=>{try{return fn(t.objectStore('f'))}catch(e){t.abort();r.result.close();no(e)}})();t.oncomplete=()=>{r.result.close();ok(q.result)};t.onabort=t.onerror=()=>{r.result.close();no(t.error||(q&&q.error)||Error('storage'))}}})}
+// The shelf: every PDF that was opened stays in this browser, with its last page. Nothing is uploaded.
+let tried=false,bookId=null;
+const shelf=()=>Store.pref('shelf')||[],bookKey=id=>'book'+Store.who+':'+id;
+const setBook=(id,o)=>{const l=shelf(),x=l.find(b=>b.id===id);if(x){Object.assign(x,o);Store.pref('shelf',l)}};
+const nameOf=f=>String(f.name||'Book').replace(/\.pdf$/i,'').slice(0,60);
+const mb=n=>n<1e6?'less than 1 MB':`${Math.round(n/1e6)} MB`;
+async function restorePdf(){if(tried)return;tried=true;try{
+    if(!shelf().length){const f=await idb('readonly',s=>s.get('pdf'+Store.who));if(f){await addBook(f,Store.pref('page')||1);if(shelf().length)idb('readwrite',s=>s.delete('pdf'+Store.who)).catch(()=>{});return}}
+    const b=shelf().sort((a,b)=>b.t-a.t)[0];if(b&&!PDF)await openBook(b.id)}catch(e){console.warn(e)}}
+async function addBook(f,n){const id=(nameOf(f)+'-'+f.size).replace(/[^\w-]+/g,'_'),old=shelf().find(b=>b.id===id);
+  if(old)n=old.p;if(!await openPdf(f,n||1))return false;bookId=id;
+  if(old)setBook(id,{t:Date.now()});
+  else try{await idb('readwrite',s=>s.put(f,bookKey(id)));Store.pref('shelf',[...shelf(),{id,name:nameOf(f),size:f.size,p:pg,n:PDF.numPages,t:Date.now()}]);if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}
+    catch(e){console.warn('shelf',e);if(bookId===id)bookId=null;B.no=1;B.msg=`You can use this book now, but this browser has no room to keep it (${mb(f.size)}). ${shelf().length?'Remove a book from the shelf, then open this one again.':'Free some space on this device, then open it again.'}`;if(view==='book')drawMsg()}
+  if(view==='book')renderBookLow();return true}
+async function openBook(id,n){const b=shelf().find(b=>b.id===id);if(!b)return false;let f;try{f=await idb('readonly',s=>s.get(bookKey(id)))}catch(e){console.warn(e)}
+  if(!f){Store.pref('shelf',shelf().filter(x=>x.id!==id));B.no=1;B.msg=`This browser no longer has “${b.name}”. Open the file again.`;if(view==='book'){drawMsg();renderBookLow()}return false}
+  if(!await openPdf(f,n||b.p))return false;bookId=id;title=b.name;setBook(id,{t:Date.now(),p:pg});if(view==='book')renderBookLow();return true}
+lowActs.book=async id=>{if(await openBook(id)&&view==='book')$('panel').scrollIntoView({block:'nearest'})};
+lowActs.dropbook=async id=>{try{await idb('readwrite',s=>s.delete(bookKey(id)))}catch(e){console.warn(e);B.no=1;B.msg='The book could not be removed. Try again.';return drawMsg()}
+  Store.pref('shelf',shelf().filter(b=>b.id!==id));if(bookId===id){bookId=null;if(PDF)PDF.destroy();PDF=null;title='';B.msg='';if(view==='book')drawBook()}if(view==='book')renderBookLow()};
+let opening=0;async function openPdf(f,n){const my=++opening;const st=t=>{if(view==='book'){if($('pst'))$('pst').innerHTML=`<p>${esc(t)}</p>`;else{B.msg=t;drawMsg()}}};st('Opening the book…');
   try{if(!window.pdfjsLib){await new Promise((ok,no)=>{const s=document.createElement('script');s.src='vendor/pdf.js';s.onload=ok;s.onerror=()=>no(Error('reader'));document.head.append(s)});
       const w=await(await fetch('vendor/pdf.worker.js')).text();pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([w],{type:'text/javascript'}))}
-    const doc=await pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise;if(PDF)PDF.destroy();PDF=doc;title=String(f.name||'').replace(/\.pdf$/i,'').slice(0,60);pg=Math.min(Math.max(1,n),doc.numPages);zoom=1;B.msg='';Store.pref('page',pg);
-    if(save)idb('readwrite',s=>s.put(f,'pdf'+Store.who)).catch(()=>{});if(view==='book')drawBook()}
-  catch(e){console.warn(e);st('That file could not be opened as a PDF. Try another file.')}}
-function turnTo(n){picking++;B.msg='';B.no=0;pg=Math.min(Math.max(1,Math.round(n)),PDF.numPages);Store.pref('page',pg);drawBook()}
-let job=0,rt=null;async function page(){const my=++job,p=await PDF.getPage(pg);if(my!==job||!$('cv'))return;if(rt){rt.cancel();try{await rt.promise}catch{}}if(my!==job||!$('cv'))return;const cv=$('cv'),w=$('pdf').clientWidth-2,v0=p.getViewport({scale:1}),v=p.getViewport({scale:w/v0.width*zoom}),d=Math.min(devicePixelRatio||1,2);
-  cv.width=v.width*d;cv.height=v.height*d;cv.style.width=v.width+'px';cv.style.height=v.height+'px';$('pg').style.width=v.width+'px';rt=p.render({canvasContext:cv.getContext('2d'),viewport:v,transform:[d,0,0,d,0,0]});try{await rt.promise}catch(e){if(e.name!=='RenderingCancelledException')console.warn(e)}}
+    const doc=await pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise;if(my!==opening){doc.destroy();return false}if(PDF)PDF.destroy();PDF=doc;bookId=null;title=nameOf(f);pg=Math.min(Math.max(1,n),doc.numPages);zoom=1;B.msg='';B.no=0;if(view==='book')drawBook();return true}
+  catch(e){console.warn(e);st('That file could not be opened as a PDF. Try another file.');return false}}
+function turnTo(n){picking++;B.ask=false;B.msg='';B.no=0;pg=Math.min(Math.max(1,Math.round(n)),PDF.numPages);if(bookId)setBook(bookId,{p:pg});drawBook();renderBookLow()}
+let job=0,rt=null;async function page(){const my=++job,p=await PDF.getPage(pg);if(my!==job||!$('cv'))return;if(rt){rt.cancel();try{await rt.promise}catch{}}if(my!==job||!$('cv'))return;
+  const cv=$('cv'),box=$('pdf'),v0=p.getViewport({scale:1}),at=box.scrollTop/(box.scrollHeight||1);$('pg').style.width=`calc(min(100%,1400px)*${zoom})`;cv.style.aspectRatio=v0.width+'/'+v0.height;
+  const w=$('pg').clientWidth,s=w/v0.width,d=Math.min(devicePixelRatio||1,2,Math.sqrt(16e6/(w*w*v0.height/v0.width))),v=p.getViewport({scale:s});box.scrollTop=at*box.scrollHeight;
+  const c=document.createElement('canvas');c.width=v.width*d;c.height=v.height*d;rt=p.render({canvasContext:c.getContext('2d'),viewport:v,transform:[d,0,0,d,0,0]});
+  try{await rt.promise}catch(e){if(e.name!=='RenderingCancelledException')console.warn(e);return}
+  if(my!==job||$('cv')!==cv)return;cv.width=c.width;cv.height=c.height;cv.getContext('2d').drawImage(c,0,0);dim()}
+
+// a sharp copy of the page in its own colours, for reading, and all diagrams on it, found in the background
+let copy=null;
+async function getCopy(doc,n){if(copy&&copy.doc===doc&&copy.n===n)return copy;const p=await doc.getPage(n),v0=p.getViewport({scale:1}),v=p.getViewport({scale:1100/Math.min(v0.width,v0.height)}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;const t=c.getContext('2d',{willReadFrequently:true});await p.render({canvasContext:t,viewport:v}).promise;
+  if(copy&&copy.doc===doc&&copy.n===n)return copy;return copy={doc,n,p,v,g:Reader.grey(t.getImageData(0,0,c.width,c.height).data,c.width,c.height),boards:[]}}
+let worker=null,code=null;
+function findBoards(c){return c.finding=c.finding||(async()=>{code=code||URL.createObjectURL(new Blob([await(await fetch('reader.js')).text()],{type:'text/javascript'}));if(worker)worker.stop();
+  await new Promise((ok,no)=>{const w=new Worker(code);worker={stop:()=>{w.terminate();c.finding=null;ok()}};w.onerror=e=>no(Error(e.message));w.onmessage=e=>{if(e.data.done){w.terminate();worker=null;return ok()}c.boards.push(e.data);if(copy===c)drawDim()};w.postMessage(c.g)})})().catch(e=>console.warn('diagrams',e))}
+// dark page: a pale layer that turns the colours round, with holes so that the diagrams keep their own colours
+async function dim(){drawDim();if(!Store.pref('pdfdark')||!PDF)return;const doc=PDF,n=pg;try{const c=await getCopy(doc,n);if(PDF!==doc||pg!==n)return;drawDim();findBoards(c)}catch(e){console.warn(e)}}
+function drawDim(){const d=$('dim');if(!d)return;const on=!!Store.pref('pdfdark');$('pdf').classList.toggle('dark',on);if(!on){d.innerHTML='';return}
+  const c=copy&&copy.doc===PDF&&copy.n===pg?copy:null,w=c?c.g.w:100,h=c?c.g.h:100;d.setAttribute('viewBox',`0 0 ${w} ${h}`);d.setAttribute('preserveAspectRatio','none');
+  const hole=({q,dot})=>{const e=(q[1][0]-q[0][0])*.02,r=dot?e*7:e;return`M${q[0][0]-e} ${q[0][1]-e}L${q[1][0]+r} ${q[1][1]-e}L${q[2][0]+r} ${q[2][1]+e}L${q[3][0]-e} ${q[3][1]+e}Z`};
+  d.innerHTML=`<path fill="#e9e3e0" fill-rule="evenodd" d="M0 0H${w}V${h}H0Z${c?c.boards.map(hole).join(''):''}"/>`}
+
+// who is to move: look at the words around the diagram, and compare the moves with the pieces on the board
+const MOVE='(?:O-O-O|O-O|0-0-0|0-0|(?:([^\\s\\w.,;()]|[KQRBNSTDL])\\s?)?([a-h]?[1-8]?)[x:]?([a-h][1-8])(?:=?[QRBN])?)(?:[+#!?]|e\\.p\\.)*';
+const NUMBERED=new RegExp(`(\\d{1,3})\\s*(\\.\\s?\\.\\s?\\.|…|\\.\\s?…|\\.)\\s*(${MOVE})(?:\\s+(${MOVE})(?![\\w.]))?`,'g');
+const FIG={'♔':'K','♕':'Q','♖':'R','♗':'B','♘':'N','♚':'K','♛':'Q','♜':'R','♝':'B','♞':'N','♙':'','♟':''};
+async function wordsAround(c,q){const t=await c.p.getTextContent(),u=c.v.scale,w=c.g.w,top=Math.min(q[0][1],q[1][1]),bottom=Math.max(q[2][1],q[3][1]),h=bottom-top,mid=(q[0][0]+q[1][0])/2;
+  let it=t.items.filter(i=>i.str&&i.str.trim()).map(i=>{const[x,y]=c.v.convertToViewportPoint(i.transform[4],i.transform[5]);return{s:i.str.replace(/[♔-♟]/g,f=>FIG[f]),x,y,x1:x+i.width*u}}).filter(i=>!(i.y>top-h*.02&&i.y<bottom+h*.03&&i.x1>q[0][0]-h*.12&&i.x<q[1][0]+h*.05));
+  if(!it.length)return null;const cross=it.filter(i=>i.x<w*.47&&i.x1>w*.53).length;
+  // two columns: keep the one with the diagram
+  if(cross<3&&Math.abs(mid-w/2)>w*.12&&it.some(i=>i.x>w*.5&&i.x1-i.x>w*.2)&&it.some(i=>i.x1<w*.5&&i.x1-i.x>w*.2))it=it.filter(i=>((i.x+i.x1)/2<w/2)===(mid<w/2));
+  const text=l=>{const rows=[];for(const i of l.sort((a,b)=>a.y-b.y)){const r=rows[rows.length-1];if(r&&Math.abs(r.y-i.y)<8)r.i.push(i);else rows.push({y:i.y,i:[i]})}return rows.map(r=>r.i.sort((a,b)=>a.x-b.x).reduce((s,i)=>s+(s&&i.x-r.e>2?' ':'')+(r.e=i.x1,i.s),''))};
+  return{above:text(it.filter(i=>i.y<=top)),below:text(it.filter(i=>i.y>top))}}
+function sideFromWords(t){const said=[...t.above.slice(-2).reverse(),...t.below.slice(0,2)].map(l=>/\b(white|black)\s+(?:is\s+)?to\s+(?:move|play)\b/i.exec(l)).find(Boolean);if(said)return{turn:said[1][0].toLowerCase(),why:`the book says “${said[0]}”`};
+  const type=k=>!k?'p':/[KQRBN]/.test(k)?k.toLowerCase():null; // null: a letter or sign of another language or font
+  const stands=(m,k,to,col)=>{if(/^[O0]-/.test(m)){const r=col==='w'?1:8,g=/^[O0]-[O0]-/.test(m)?'c':'g';return B.pos[g+r]===col+'k'}const p=B.pos[to],y=type(k);return!!p&&p[0]===col&&(y===null||p[1]===y||/=/.test(m))};
+  let before=null,after=null;
+  for(const m of[...t.above.slice(-12).join(' ').matchAll(NUMBERED)].reverse()){const black=m[2]!=='.',second=!black&&m[7],col=black||second?'b':'w',mv=second?m[7]:m[3];if(stands(mv,second?m[8]:m[4],second?m[10]:m[6],col)){before={turn:op(col),why:`the last move above the diagram is ${m[1]}${col==='b'?'…':'.'}${mv}`};break}}
+  const n=[...t.below.slice(0,12).join(' ').matchAll(NUMBERED)][0];if(n){const col=n[2]==='.'?'w':'b',f=toFen().split(' ');f[1]=col;f[2]=f[2]==='-'?'-':f[2];try{const y=type(n[4]);if(moves(load(f.join(' '))).some(x=>/^[O0]-/.test(n[3])?x.san.replace(/[+#]/,'')===n[3].replace(/0/g,'O').replace(/[+#!?]/g,''):x.to===n[6]&&(y===null||x.piece===y)))after={turn:col,why:`the next move in the text is ${n[1]}${col==='b'?'…':'.'}${n[3]}`}}catch{}}
+  return before&&after&&before.turn!==after.turn?null:before||after}
+async function whoMoves(c,d,here){if(d.dot){if(bookId)setBook(bookId,{dots:1});return{turn:'b',why:'there is a black dot beside the diagram'}}
+  let t=null;try{t=await wordsAround(c,d.q)}catch(e){console.warn(e)}const s=t&&sideFromWords(t);if(s)return s;
+  const p=load(toFen()),inCheck=['w','b'].filter(x=>{const k=kingAt(p,x);return k&&p.isAttacked(k,op(x))});if(inCheck.length===1)return{turn:inCheck[0],why:'the king is in check'};
+  const b=bookId&&shelf().find(b=>b.id===bookId);if(b&&b.dots)return{turn:'w',why:'there is no black dot beside the diagram'};
+  if(t)return null;B.msg='Looking for who is to move…';drawMsg();await findBoards(c);if(!here())return null;
+  if(c.boards.some(b=>b.dot)){if(bookId)setBook(bookId,{dots:1});return{turn:'w',why:'only other diagrams on this page have a black dot'}}return null}
 
 // tap a diagram: read it from a sharp copy of the page, so the result does not depend on the zoom
-let copy=null,net=null,picking=0;
+let net=null,picking=0;
 function outline(q){const s=$('sel');if(s)s.innerHTML=q&&copy?`<polygon points="${q.map(p=>p.map(v=>v.toFixed(1)).join()).join(' ')}"/>`:''; if(s&&copy)s.setAttribute('viewBox',`0 0 ${copy.g.w} ${copy.g.h}`)}
-async function readAt(x,y){const my=++picking,doc=PDF,n=pg,here=()=>my===picking&&view==='book'&&PDF===doc&&pg===n;B.rec=false;B.no=0;B.msg='Reading the diagram…';outline();drawSetup();drawMsg();
+async function readAt(x,y){const my=++picking,doc=PDF,n=pg,here=()=>my===picking&&view==='book'&&PDF===doc&&pg===n;B.rec=false;B.ask=false;B.no=0;B.msg='Reading the diagram…';outline();drawSetup();drawMsg();
   try{if(!net){const r=await fetch('reader.json');if(!r.ok)throw Error('reader');net=Reader.unpack(await r.json())}
-    if(!copy||copy.doc!==doc||copy.n!==n){const p=await doc.getPage(n),v0=p.getViewport({scale:1}),v=p.getViewport({scale:1100/Math.min(v0.width,v0.height)}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;const t=c.getContext('2d',{willReadFrequently:true});await p.render({canvasContext:t,viewport:v}).promise;copy={doc,n,g:Reader.grey(t.getImageData(0,0,c.width,c.height).data,c.width,c.height)}}
-    if(!here())return;await new Promise(r=>setTimeout(r,20));const g=copy.g,d=Reader.read(g,net,x*g.w,y*g.h);
+    const cp=await getCopy(doc,n);
+    if(!here())return;await new Promise(r=>setTimeout(r,20));const g=cp.g,d=Reader.read(g,net,x*g.w,y*g.h);
     if(!d){B.no=1;B.msg='There is no diagram that I can read at this point. Tap in the middle of a diagram.';return drawMsg()}
-    B.old={pos:B.pos,turn:B.turn};B.pos={};for(const q of d.squares)if(q.p!=='.')B.pos[q.s]=(q.p<'a'?'w':'b')+q.p.toLowerCase();B.turn=d.turn;B.tool='move';
-    const read=toFen(),s=Store.study(read,{b:title,p:n}),kept=S.studied[s.id].f;B.cur=s.id;B.fresh=s.isNew;renderBookLow();if(kept!==read){fromFen(kept);B.check=[];B.msg='You corrected this diagram before, so the board shows your version.';outline(d.q);drawSetup();return drawMsg()}
+    B.old={pos:B.pos,turn:B.turn};B.pos={};for(const q of d.squares)if(q.p!=='.')B.pos[q.s]=(q.p<'a'?'w':'b')+q.p.toLowerCase();B.turn='w';B.tool='move';outline(d.q);drawSetup();
+    const who=await whoMoves(cp,d,here);if(!here())return;B.turn=who?who.turn:'w';B.ask=!who;
+    const read=toFen(),s=Store.study(read,{b:title,p:n}),kept=S.studied[s.id].f;B.cur=s.id;B.fresh=s.isNew;renderBookLow();if(kept!==read){fromFen(kept);B.ask=false;B.check=[];B.msg='You corrected this diagram before, so the board shows your version.';outline(d.q);drawSetup();return drawMsg()}
     B.check=d.squares.filter(q=>q.sure<.8).map(q=>q.s);const k=B.check;
-    B.msg=(d.turn==='b'?'Black is to move, because of the black dot beside the diagram.':'The position is on the board. White is to move.')+(k.length?` Please check ${k.length>6?'the marked squares':k.join(', ')}. I am not sure about ${k.length>1?'them':'it'}.`:' Compare it with the book.');outline(d.q);drawSetup();drawMsg()}
+    B.msg=(who?`${SIDE[who.turn]} is to move, because ${who.why}.`:'I could not see it in the book.')+(k.length?` Please check ${k.length>6?'the marked squares':k.join(', ')}. I am not sure about ${k.length>1?'them':'it'}.`:who?' Compare the board with the book.':'');outline(d.q);drawSetup();drawMsg()}
   catch(e){console.warn(e);if(here()){B.no=1;B.msg='The diagram could not be read. You can still set up the position by hand.';drawMsg()}}}
+
+// the divider between the board and the book: drag it, use the arrow keys, or double click to go back
+{const bar=$('split'),main=document.querySelector('main'),lim=()=>[260,Math.max(260,Math.min(main.clientWidth-380,innerHeight-170))];
+  const put=(w,keep)=>{const[a,b]=lim();w=Math.round(Math.max(a,Math.min(b,w)));main.style.setProperty('--bw',w+'px');bar.setAttribute('aria-valuenow',Math.round((w-a)/Math.max(1,b-a)*100));if(keep)Store.pref('split',w)};
+  const back=()=>{const w=Store.pref('split');if(w)put(w)};
+  bar.onpointerdown=e=>{if(e.button)return;e.preventDefault();bar.setPointerCapture(e.pointerId);const x=e.clientX,w=$('boardwrap').clientWidth;bar.onpointermove=e=>put(w+e.clientX-x);bar.onpointerup=bar.onpointercancel=()=>{bar.onpointermove=bar.onpointerup=bar.onpointercancel=null;put($('boardwrap').clientWidth,1)}};
+  bar.onkeydown=e=>{const d={ArrowLeft:-30,ArrowRight:30}[e.key];if(d){e.preventDefault();put($('boardwrap').clientWidth+d,1)}};
+  bar.ondblclick=()=>{Store.pref('split',null);main.style.removeProperty('--bw')};addEventListener('resize',back);back()}
 
 /* ---------- progress ---------- */
 function progress(){tok++;$('bar').hidden=$('pal').hidden=true;renderProgress()}
@@ -359,14 +437,59 @@ function renderProgress(){
    ${w?`<div class="row push">${btn('try','Try this position','go')}</div>`:known.length?'':`<div class="row push">${btn('learn','Go to the lesson','go')}</div>`}`);
   acts={try:()=>{begin([weak],true);location.hash='review'},learn:()=>location.hash='learn'};
   const fc=[...Array(7)].map((_,i)=>[i?new Date(Store.plus(i)+'T12:00').toLocaleDateString(undefined,{weekday:'long'}):'Today',known.filter(k=>i?S.cards[k].due===Store.plus(i):S.cards[k].due<=Store.day()).length]),mx=Math.max(1,...fc.map(x=>x[1])),mine=Object.values(S.mine).filter(x=>!x.gone);
-  low.innerHTML=`<div class="cols"><div><h2>How well each lesson sticks</h2>${steps().map(n=>`<h3>Step ${n}</h3>`+L.filter(l=>l.step===n).map(l=>{const q=l.items.filter(x=>x.type!=='read'),m=q.reduce((a,x)=>a+strength(x.id),0)/q.length;return`<div class="br"><span>${esc(l.title)}</span><div><i style="width:${m*100}%"></i></div><span>${Math.round(m*100)}%</span></div>`}).join('')).join('')}</div>
+  low.innerHTML=`<div class="cols"><div><h2>How well each lesson sticks</h2>${OP.length?'<h3>Openings</h3>'+OP.map(o=>{const m=o.lines.reduce((a,l)=>a+strength(l.id),0)/o.lines.length;return`<div class="br"><span>${esc(o.name)}</span><div><i style="width:${m*100}%"></i></div><span>${Math.round(m*100)}%</span></div>`}).join(''):''}${steps().map(n=>`<h3>Step ${n}</h3>`+L.filter(l=>l.step===n).map(l=>{const q=l.items.filter(x=>x.type!=='read'),m=q.reduce((a,x)=>a+strength(x.id),0)/q.length;return`<div class="br"><span>${esc(l.title)}</span><div><i style="width:${m*100}%"></i></div><span>${Math.round(m*100)}%</span></div>`}).join('')).join('')}</div>
    <div><h2>Coming up for review</h2>${fc.map(([d,n])=>`<div class="br"><span>${d}</span><div><i style="width:${n/mx*100}%"></i></div><span>${n}</span></div>`).join('')}
    <h2 style="margin-top:36px">Your own positions</h2>${mine.length?mine.slice(-12).reverse().map(x=>`<div class="row" style="justify-content:space-between;border-top:1.5px solid var(--line);padding:8px 0"><span style="flex:1">${x.from==='book'?'From your book':'From a game'}<br><span class="small">${esc(x.why)}</span></span><button type="button" class="btn" data-low="drop:${esc(x.id)}">Remove</button></div>`).join(''):'<p>Mistakes from your games and positions from your book will show up here.</p>'}</div></div>`}
 
+/* ---------- openings ---------- */
+let OP=[],O=null; // O: {op, line, mode: learn|test, i (half-moves played), miss, help, wrong, msg, host}
+const LINE={},meWhite=o=>o.side==='w';
+const lineAt=(l,n)=>{const c=new Chess();for(const[s]of l.moves.slice(0,n))c.move(s);return c};
+const sanList=(ms,n)=>ms.slice(0,n).map(([s],i)=>i%2?s:`${i/2+1}. ${s}`).join(' ');
+const lineState=l=>{const c=S.cards[l.id];return c?`Known: ${Math.round(strength(l.id)*100)}%`:(S.seen[l.id.split('-')[0]]||{})[l.id]?'Learned, not yet tested':l.about};
+function openings(){$('bar').hidden=$('pal').hidden=true;if(O&&!O.host)return drawLine();
+  tok++;O=null;const o=OP.find(x=>x.id===Store.pref('opening'))||OP[0];
+  if(!o){frame('<h2>The openings did not load</h2><p>Reload the page to try again.</p>');low.innerHTML='';return}
+  const l=o.lines[0],n=Math.min(l.moves.length,8),c=lineAt(l,n),h=c.history({verbose:true}).pop();board.set({fen:c.fen(),flip:!meWhite(o),last:[h.from,h.to]});under(esc(sanList(l.moves,n)));
+  const nx=o.lines.find(l=>!S.cards[l.id])||o.lines[0];
+  frame(`<div class="where"><span>For ${SIDE[o.side]}</span></div><h2>${esc(o.name)}</h2><ul>${o.ideas.map(k=>`<li>${esc(k)}</li>`).join('')}</ul><div>${o.lines.map(l=>`<button type="button" class="btn wide ln" data-act="line" data-id="${l.id}"><b>${esc(l.name)}</b><span class="small">${esc(lineState(l))}</span></button>`).join('')}</div><div class="row push">${btn('go',S.cards[nx.id]?'Go through it again':'Learn the next line','go')}</div>`);
+  acts={line:b=>startLine(b.dataset.id,'learn'),go:()=>startLine(nx.id,'learn')};renderOpLow(o)}
+function renderOpLow(cur){low.innerHTML=`<div><h2>Openings</h2>${['w','b'].map(s=>`<h3 class="part">You play ${SIDE[s]}</h3><ol class="path">${OP.filter(o=>o.side===s).map(o=>{const k=o.lines.filter(l=>S.cards[l.id]).length;return`<li><button type="button" data-low="opening:${o.id}" ${o===cur?'aria-current="true"':''}>${pieceSvg({italian:'wb',queens:'wq',carokann:'bb',qgd:'bn'}[o.id]||s+'p')}<span><strong>${esc(o.name)}</strong><span class="small">${k?`${k} of ${o.lines.length} lines tested`:esc(o.about)}</span></span></button></li>`}).join('')}</ol>`).join('')}<p class="small" style="margin-top:20px">Learn the idea of each move, not only the order. In a real game people leave the line sooner or later, and then the ideas help you.</p></div>`}
+lowActs.opening=id=>{O=null;Store.pref('opening',id);openings();$('board').scrollIntoView({block:'nearest'})};
+function startLine(id,mode,host){tok++;const{l,o}=LINE[id];if(!host)Store.pref('opening',o.id);O={op:o,line:l,mode,i:0,miss:0,help:0,tries:0,msg:'',host};drawLine()}
+function drawLine(){const my=++tok,{op,line,mode,host}=O,ms=line.moves,c=lineAt(line,O.i),h=c.history({verbose:true}).pop(),test=mode==='test',mine=c.turn()===op.side,done=O.i>=ms.length;
+  const base={fen:c.fen(),flip:!meWhite(op),last:h&&[h.from,h.to],check:checked(c)};
+  const top=host?host.where():`<div class="where"><span>${esc(op.name)}: ${esc(line.name)}</span><span>${test?'From memory':'Learning'}</span></div><div class="prog" aria-hidden="true">${ms.map((_,i)=>i%2===(meWhite(op)?0:1)?`<i class="${i<O.i?'d':i===O.i?'c':''}"></i>`:'').join('')}</div>`;
+  under(done?'End of the line':mine?'Your move':`${SIDE[op.side==='w'?'b':'w']} to move`);
+  if(done){board.set(base);return endLine(top)}
+  if(!mine){board.set(base);frame(`${top}<p class="moves">${esc(sanList(ms,O.i))||'No moves yet.'}</p><div aria-live="polite">${O.msg}</div>`);acts={};
+    setTimeout(()=>{if(my!==tok)return;O.i++;if(!test)O.msg='';drawLine();const x=board.o.last;if(x)board.slide(x[0],x[1])},O.i?700:400);return}
+  const x=c.move(ms[O.i][0]);c.undo();const prev=O.i?ms[O.i-1]:null,them=SIDE[op.side==='w'?'b':'w'];
+  board.set({...base,movable:op.side,dots:s=>moves(c,s).map(m=>m.to),legal:(f,t)=>moves(c,f).some(m=>m.to===t),arrows:!test||O.shown?[x.from+x.to]:[],marks:test&&O.help===1?[x.from]:[],
+    onMove:(f,t,p)=>{if(my!==tok)return;const d=load(c.fen()),m=tryMove(d,f,t,p);if(!m){O.msg=`<div class="say no"><b>That move is not allowed</b>${esc(illegal(c,f,t))}</div>`;return drawLine()}
+      if(m.san===x.san)return right();
+      if(!test){O.msg=`<div class="say no"><b>This line goes with ${esc(x.san)}</b>Follow the arrow. You can try other moves later against the engine.</div>`;return drawLine()}
+      O.tries++;O.miss++;const alt=op.lines.some(l=>l!==line&&l.moves.length>O.i&&l.moves[O.i][0]===m.san&&l.moves.slice(0,O.i).every((z,i)=>z[0]===ms[i][0]));
+      O.msg=`<div class="say no"><b>${alt?`${esc(m.san)} belongs to another line`:`Not ${esc(m.san)} here`}</b>${alt?'It is a good move too, but look for the one of this line.':'It may be playable, but this line goes another way. What is your plan here?'}</div>`;drawLine()}});
+  const right=()=>{O.msg=test?`<div class="say ok"><b>${esc(x.san)}${O.tries||O.help?'':' is right'}</b>${esc(ms[O.i][1])}</div>`:'';O.i++;O.tries=0;O.help=0;O.shown=0;drawLine();board.slide(x.from,x.to)};
+  frame(`${top}<p class="moves">${esc(sanList(ms,O.i))||'No moves yet.'}</p>${test?`<p class="ask">${prev?`${them} played ${esc(prev[0])}. What do you play?`:'Play the first move of the line.'}</p><div aria-live="polite">${O.msg}</div>`
+     :`<div aria-live="polite">${prev?`<p><b>${them} plays ${esc(prev[0])}.</b> ${esc(prev[1])}</p>`:''}<p class="ask" style="margin-top:12px">You play ${esc(x.san)}</p><p>${esc(ms[O.i][1])}</p>${O.msg}</div>`}
+     <div class="row push">${test?btn('hint',O.help?'Show the move':'Hint'):btn('do','Play it for me','go')+(O.i>1?btn('back','Back'):'')}${host?'':btn('stop','All lines')}</div>`);
+  acts={do:right,back:()=>{O.i-=2;O.msg='';drawLine()},stop:()=>{O=null;openings()},
+    hint:()=>{O.miss++;O.help++;if(O.help>1){O.shown=1;O.msg=`<div class="say"><b>${esc(x.san)}</b>${esc(ms[O.i][1])}</div>`}else O.msg=`<div class="say"><b>Hint</b>Look at your ${NAMES[x.piece]} on ${x.from}.</div>`;drawLine()}}}
+function endLine(top){const{op,line,mode,miss,host}=O,test=mode==='test',ok=!miss,id=op.id,fen=lineAt(line,line.moves.length).fen();let note='';
+  if(!O.graded){O.graded=1;if(!test)Store.lesson(id,{[line.id]:1});else if(host)O.note=host.grade({ok,g:ok?2:0});
+    else{const c=S.cards[line.id];if(!c||!ok||c.due<=Store.day())Store.grade(line.id,ok?2:0);Store.count(ok);badge();O.note=ok?`It comes back in Review ${S.cards[line.id].due===Store.plus(1)?'tomorrow':'on '+new Date(S.cards[line.id].due+'T12:00').toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})}.`:'It comes back in Review tomorrow. Try it once more now if you like.'}
+    if(!host)renderOpLow(op)}
+  note=O.note||'';const nx=op.lines[op.lines.indexOf(line)+1];
+  frame(`${top}<h2>${test?ok?'You know this line':'Almost there':'That is the whole line'}</h2><p class="moves">${esc(sanList(line.moves,line.moves.length))}</p><p><b>What now?</b> ${esc(line.end)}</p>${test?`<p>${ok?'Every move right, without help.':`You needed help or another try ${miss} ${miss===1?'time':'times'}.`} ${esc(note)}</p>`:'<p>Now play it without the arrows. That is what makes it stay.</p>'}
+    <div class="row push">${host?btn('next','Next','go','id="next"'):test?(ok?(nx?btn('nextl','Next line','go'):btn('stop','All lines','go')):btn('again','Try again','go')):btn('again','Play it from memory','go')}${btn('playon','Play on against the engine')}${host||(test&&ok&&!nx)?'':btn('stop','All lines')}</div>`);
+  acts={next:()=>{O=null;host.end()},again:()=>startLine(line.id,'test'),nextl:()=>startLine(nx.id,'learn'),stop:()=>{O=null;openings()},playon:()=>{const h=O.host;O=null;if(h)h.end();startGame({fen,me:op.side,name:`${op.name}: ${line.name}`});location.hash='play'}}}
+
 /* ---------- start ---------- */
-const views={learn,review,play,book,progress};
+const views={learn,openings,review,play,book,progress};
 function show(){const v=location.hash.slice(1);const n=views[v]?v:'learn';if(n==='progress'||n==='learn'||n!==view)tok++;view=n;document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.hash==='#'+n));document.body.dataset.view=n;views[n]()}
 function status(){$('sync').textContent=Store.state==='account'?'Your progress is saved to your account.':Store.state==='error'?'Saving to your account failed just now. Your progress is still kept in this browser.':'Your progress is saved in this browser.'}
-fetch('lessons.json').then(r=>r.json()).then(d=>{L=d.lessons;L.forEach(l=>l.items.forEach(q=>{if(q.type!=='read')EX[q.id]=q}));Store.onsync=()=>{status();badge();if(view==='progress'||(view==='review'&&!(R&&R.i<R.q.length)))show();if(view==='learn')renderPath();if(view==='book')renderBookLow()};Store.load();status();badge();addEventListener('hashchange',show);show()})
+Promise.all(['lessons.json','openings.json'].map(f=>fetch(f).then(r=>r.json()).catch(e=>{if(f==='lessons.json')throw e;console.warn(e);return{openings:[]}}))).then(([d,o])=>{L=d.lessons;OP=o.openings;for(const o of OP)for(const l of o.lines){LINE[l.id]={o,l};EX[l.id]={type:'line',id:l.id,fen:lineAt(l,l.moves.length-1).fen()}}L.forEach(l=>l.items.forEach(q=>{if(q.type!=='read')EX[q.id]=q}));Store.onsync=()=>{status();badge();if(view==='progress'||(view==='review'&&!(R&&R.i<R.q.length)))show();if(view==='learn')renderPath();if(view==='book')renderBookLow();if(view==='openings'&&!O)openings()};Store.load();status();badge();addEventListener('hashchange',show);show()})
  .catch(e=>{console.error(e);frame('<h2>The lessons did not load</h2><p>Reload the page to try again.</p>')});
 }
