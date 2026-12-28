@@ -7,8 +7,9 @@
     "start": "npx --yes serve app",
     "best": "cd lessons && node best.js",
     "build": "cd lessons && node build.js",
+    "step2": "cd lessons && node build2.js && node build.js",
     "audit": "cd lessons && node audit.js",
-    "test": "node test/t.js review && node test/t.js lessons 0 6 && node test/t.js lessons 6 12 && node test/t.js lessons 12 17"
+    "test": "node test/t.js review && node test/t.js lessons 0 6 && node test/t.js lessons 6 12 && node test/t.js lessons 12 17 && node test/t.js two && node test/t.js lessons 17 24 && node test/t.js lessons 24 30"
   },
   "devDependencies": { "chess.js": "1.4.0", "playwright-core": "^1.50.0" }
 }

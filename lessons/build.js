@@ -46,7 +46,7 @@ function solve(id,q){const c=load(q.fen),g=q.goal||{},me=c.turn();
   }).map(uci)}
 }
 const best=fs.existsSync('best.json')?JSON.parse(fs.readFileSync('best.json')):{};const need={};
-const out=all.map(l=>({id:l.id,title:l.title,about:l.about,keys:l.keys,items:l.items.filter(q=>!q.drop).map((q,i)=>{q={...q};const id=l.id+'-'+(i+1);
+const out=all.map(l=>({id:l.id,step:1,title:l.title,about:l.about,keys:l.keys,items:l.items.filter(q=>!q.drop).map((q,i)=>{q={...q};const id=l.id+'-'+(i+1);
  if(q.type=='read'){load(q.fen);return{...q,id,fen:full(q.fen)}}
  if(q.goal&&(q.goal.best||q.goal.free)){const k=full(q.fen);need[id]=k;if(best[k])q.bestUci=best[k]}
  const a=solve(id,q);if(a==null||(Array.isArray(a)&&!a.length)||(q.type=='route'&&!a))bad(id,'no answer');
@@ -54,6 +54,8 @@ const out=all.map(l=>({id:l.id,title:l.title,about:l.about,keys:l.keys,items:l.i
  console.log(id.padEnd(12),q.type.padEnd(5),JSON.stringify(q.goal||{}).padEnd(30),q.type=='pick'?q.options[a]:JSON.stringify(show));
  q.fen=full(q.fen);q.a=a;q.id=id;if(q.goal&&q.goal.stars){q.stars=q.goal.stars;if(q.goal.safe)q.safe=1}
  const g=q.goal||{};q.kind=Object.keys(g)[0]||'';if(q.kind=='attack'||q.kind=='save')q.target=g[q.kind];delete q.goal;delete q.bestUci;return q})}));
+const two=JSON.parse(fs.readFileSync('step2.json')); // made by build2.js
+for(const l of two){if(out.some(x=>x.id===l.id))bad(l.id,'lesson id used twice');out.push(l)}
 fs.writeFileSync('need.json',JSON.stringify(need));
 fs.writeFileSync('../app/lessons.json','{"version":1,"lessons":[\n'+out.map(l=>JSON.stringify({...l,items:undefined}).slice(0,-1)+',"items":[\n'+l.items.map(i=>JSON.stringify(i)).join(',\n')+'\n]}').join(',\n')+'\n]}\n');
 console.log(out.length,'lessons',out.flatMap(l=>l.items).filter(i=>i.type!='read').length,'exercises',err,'errors');

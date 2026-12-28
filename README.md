@@ -2,7 +2,7 @@
 
 A chess trainer for beginners that runs in the browser.
 
-- **Learn**: 17 short lessons with 107 exercises
+- **Learn**: 30 short lessons with 193 exercises (Step 1 and Step 2), some of them two moves deep
 - **Review**: spaced repetition, mixed across lessons, sometimes mirrored
 - **Play**: games against Stockfish, with hints and warnings about big mistakes
 - **Book**: open your own PDF beside the board, set up a position, play it or save it for review
@@ -21,7 +21,7 @@ Then open the address it prints. The page has to be served; opening `index.html`
 | Path | What it is |
 | --- | --- |
 | `app/` | The whole site: `index.html`, `app.css`, `board.js`, `engine.js`, `store.js`, `app.js`, `lessons.json`, `vendor/` |
-| `lessons/` | Lesson texts and positions (`lessons.src.js`, `more.src.js`), and the scripts that work out and check the answers |
+| `lessons/` | Lesson texts and positions (`lessons.src.js` and `more.src.js` for Step 1, `step2.src.js` for Step 2), and the scripts that work out and check the answers |
 | `test/` | Browser tests that solve the exercises (needs Chrome) |
 
 ## Change a lesson
@@ -31,6 +31,8 @@ Then open the address it prints. The page has to be served; opening `index.html`
 3. `npm run build` works out every answer and writes `app/lessons.json`
 4. If you added a "best move" exercise, run `npm run best` and then `npm run build` again
 5. `npm run audit` lists accepted moves that lose material
+
+For Step 2, edit `lessons/step2.src.js` and run `npm run step2`. It takes about two minutes, because Stockfish checks every tactic, picks the opponent's reply and finds the accepted follow-ups. `lessons/tools/find.js` searches for new positions by theme.
 
 Saved progress is tied to lesson and exercise ids, so add new exercises at the end of a lesson.
 

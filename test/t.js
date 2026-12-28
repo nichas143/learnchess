@@ -9,14 +9,14 @@ const part=process.argv[2];
  const sq=(p,s)=>p.click(`#board [data-s=${s}]`);
  const move=async(p,u)=>{await sq(p,u.slice(0,2));await sq(p,u.slice(2,4));if(u[4])await p.click(`#promo [data-p=${u[4]}]`)};
  const shot=(p,n)=>p.screenshot({path:'/tmp/'+n+'.png'});
- const solve=async(p,q,rt)=>{if(q.type==='pick')await p.click(`#panel [data-i="${q.a}"]`);else if(q.type==='sq'){for(const s of q.a)await sq(p,s);await p.click('[data-act=check]')}else if(q.type==='move')await move(p,q.a[0]);else for(const m of rt)await move(p,m)};
+ const solve=async(p,q,rt)=>{if(q.type==='pick')await p.click(`#panel [data-i="${q.a}"]`);else if(q.type==='sq'){for(const s of q.a)await sq(p,s);await p.click('[data-act=check]')}else if(q.type==='move'){await move(p,q.a[0]);if(q.next){if(await p.$('[data-act=sure]'))await p.click('[data-v=u]');await p.waitForSelector('.say.ok:has-text("answers")',{timeout:4000});await move(p,q.next[q.a[0]][1][0])}}else for(const m of rt)await move(p,m)};
  if(part==='lessons'){const p=await mk({width:1280,height:800});await p.goto(U);await p.waitForSelector('#panel .btn');await shot(p,'a1');
   const from=+process.argv[3],to=+process.argv[4];
-  for(const l of L.slice(from,to)){await p.click(`[data-low="lesson:${l.id}"]`);
+  for(const l of L.slice(from,to)){await p.click(`[data-low="step:${l.step}"]`);await p.click(`[data-low="lesson:${l.id}"]`);
    for(const q of l.items){if(q.type==='read'){await p.click('#next');continue}
     let rt=[];if(q.type==='route'){/* brute: use Show me path */ await p.click('[data-act=hint]');
       const {route}=require('./route.js');rt=route(q)}
-    try{await solve(p,q,rt);await p.waitForSelector('.say.ok',{timeout:3000})}catch(e){console.log('FAIL',q.id,(await p.textContent('#panel')).slice(0,200));process.exit(1)}
+    try{await solve(p,q,rt);await p.waitForSelector('#next',{timeout:3000});if(!await p.$('.say.ok'))throw 1}catch(e){console.log('FAIL',q.id,(await p.textContent('#panel')).slice(0,200));process.exit(1)}
     if(q.id==='royals-6'||q.id==='check-5')await shot(p,q.id);await p.click('#next')}
    await p.fill('#note','my words');await p.click('[data-act=cmp]');await p.click('[data-act=next]');console.log(l.id,(await p.textContent('.big')))}
   await p.waitForTimeout(900);console.log('db docs',await p.evaluate(()=>Object.keys(JSON.parse(localStorage.mockdb)).join()),await p.textContent('#sync'));
@@ -31,6 +31,17 @@ const part=process.argv[2];
      if(i===1)await shot(p,'r3');if(!await p.$('#next')){console.log('stuck',await p.textContent('#panel'));break}await p.click('#next')}
    console.log((await p.textContent('#panel')).slice(0,160));await p.goto(U+'#progress');await p.waitForTimeout(400);await p.screenshot({path:'/tmp/pr.png',fullPage:true})}
  }
+ // two-move exercises: wrong second move, hint, Show me before and after the first move, mirrored review, Step switch
+ if(part==='two'){const p=await mk({width:1280,height:800});await p.goto(U);await p.waitForSelector('#path');
+  const go=async(id,i)=>{await p.evaluate(([id,i])=>{const d=JSON.parse(localStorage['chess-steps']||'{"cards":{},"seen":{},"mine":{},"log":{}}');d.seen[id]={i,t:Date.now()};localStorage['chess-steps']=JSON.stringify(d);localStorage.mockdb='{}'},[id,i]);await p.goto(U+'#learn');await p.reload();await p.waitForSelector('#path');await p.click('[data-low="step:2"]');await p.click(`[data-low="lesson:${id}"]`)};
+  const Q=id=>L.flatMap(l=>l.items).find(q=>q.id===id),txt=()=>p.textContent('#panel .say');
+  await shot(p,'s1');let q=Q('nfork-1');await go('nfork',0);await shot(p,'s2');await move(p,'d5c7');console.log('wrong first:',await txt());await p.waitForTimeout(1200);
+  await move(p,q.a[0]);console.log(await txt());await p.waitForSelector('text=answers');await shot(p,'s3');console.log(await txt());await p.click('[data-act=hint]');console.log(await txt());
+  await move(p,'h1g1');console.log('wrong second:',await txt());await p.waitForTimeout(1200);await p.click('[data-act=show]');console.log(await txt());await shot(p,'s4');await p.click('[data-act=playon]');await p.waitForSelector('#mv');console.log('play on',await p.textContent('.where'));
+  await go('mateq2',2);await p.click('[data-act=hint]');await p.click('[data-act=show]');console.log(await txt());await shot(p,'s5');
+  await p.addInitScript(()=>{Math.random=()=>.1});await p.evaluate(()=>{localStorage.mockdb='{}';localStorage['chess-steps']=JSON.stringify({seen:{},mine:{},log:{},cards:{'nfork-9':{ease:2.5,ivl:3,n:2,lapses:0,tot:2,ok:2,t:Date.now(),due:'2020-01-01'}}})});await p.goto(U+'#review');await p.reload();await p.click('[data-act=go]');
+  const mf=u=>u.replace(/[a-h]/g,f=>'hgfedcba'['abcdefgh'.indexOf(f)]);q=Q('nfork-9');await solve(p,{type:'move',a:q.a.map(mf),next:{[mf(q.a[0])]:[0,q.next[q.a[0]][1].map(mf)]}});await p.waitForSelector('#next');console.log('mirrored:',await txt(),await p.$$eval('#panel .small',e=>e.map(x=>x.textContent).join()));await shot(p,'s6');
+  await p.goto(U+'#progress');await p.waitForTimeout(300);await p.screenshot({path:'/tmp/pr.png',fullPage:true})}
  if(part==='review'){const p=await mk({width:1280,height:800});await p.addInitScript(()=>{Math.random=()=>.9});await p.goto(U);await p.waitForSelector('#panel h2, .ask');
   const ids=['mateq-1','mateq-4','lines-1','castle-3','pawn-7'],own={id:'gx',type:'move',kind:'own',from:'game',fen:'6k1/5pp1/7p/3n4/8/8/5PPP/3R2K1 w - - 0 1',a:['d1d5'],ask:'From your own game. White to move. Find a good move.',hint:'h',why:'w',t:1};
   await p.evaluate(([ids,own])=>{const d={cards:{},seen:{},mine:{gx:own},log:{}};for(const i of [...ids,'gx'])d.cards[i]={ease:2.5,ivl:3,n:2,lapses:0,tot:2,ok:2,t:Date.now(),due:'2020-01-01'};localStorage.mockdb='{}';localStorage['chess-steps']=JSON.stringify(d)},[ids,own]);await p.goto(U+'#review');await p.reload();await p.waitForSelector('[data-act=go]');console.log(await p.textContent('#due'));await p.click('[data-act=go]');

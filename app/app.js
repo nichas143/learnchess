@@ -22,6 +22,7 @@ function canMirror(q){return ['sq','route','move'].includes(q.type)&&!q.nolabel&
 function mirror(q){const m={...q};const p=q.fen.split(' ');p[0]=p[0].split('/').map(r=>[...r].reverse().join('')).join('/');m.fen=p.join(' ');
   for(const k of['a','stars','last','arrows','arrows2','marks'])if(Array.isArray(q[k]))m[k]=q[k].map(mf);
   for(const k of['ask','hint','why','target','piece'])if(q[k])m[k]=mf(q[k]).replace(/\b([a-h])-file/g,(_,f)=>FILES[7-FILES.indexOf(f)]+'-file');
+  if(q.next)m.next=Object.fromEntries(Object.entries(q.next).map(([k,[r,a]])=>[mf(k),[mf(r),a.map(mf)]]));
   if(q.wrong)m.wrong=Object.fromEntries(Object.entries(q.wrong).map(([k,v])=>[mf(k),mf(v)]));return m}
 
 /* layout helpers */
@@ -38,10 +39,11 @@ const turnText=f=>f.split(' ')[1]==='w'?'White to move':'Black to move';
 // host: {where, dots, ask:bool(confidence), generic:bool, end(result), next label}
 function exercise(q,host){
   const my=++tok;let tries=0,first=null,helped=false,taps=[],start=Date.now(),busy=false,sure=null,steps=0,got=[],cur=q.fen,fbHTML='';
-  const side=q.fen.split(' ')[1],generic=host.generic&&['mate','free','best','capcheck'].includes(q.kind);
-  const ask=generic?`${SIDE[side]} to move. Find the best move.`:host.generic?q.ask.replace(/^Try (first|before you are told)\. /,''):q.ask;
+  let pf=q.fen,good=q.a,second=false; // position and answers of the move that is asked now; `second` after the reply in a two-move exercise
+  const side=q.fen.split(' ')[1],generic=host.generic&&['mate','mate2','free','best','capcheck'].includes(q.kind);
+  const ask=generic?`${SIDE[side]} to move. Find the best move${q.next?', then the follow-up':''}.`:host.generic?q.ask.replace(/^Try (first|before you are told)\. /,''):q.ask;
   const base={fen:q.fen,flip:side==='b',last:q.last,nolabel:q.nolabel,hide:q.hide,stars:q.stars,marks:q.marks};
-  const c0=load(q.fen);if(q.type!=='route'&&q.type!=='sq')base.check=checked(c0);
+  let c0=load(q.fen);if(q.type!=='route'&&q.type!=='sq')base.check=checked(c0);
   const alive=()=>my===tok;
   function draw(){
     if(!alive())return;
@@ -53,11 +55,11 @@ function exercise(q,host){
     if(helped||tries>=2)foot+=btn('show','Show me');
     frame(`${host.where||''}<p class="ask">${esc(ask)}</p>${mid}<div aria-live="polite">${fbHTML}</div><div class="row push">${foot}</div>`);
     acts={opt:b=>answer(+b.dataset.i),check:()=>answer(taps.slice()),clear:()=>{taps=[];sqBoard();draw()},reset:()=>{resetRoute();draw()},
-      hint:()=>{helped=true;fbHTML=`<div class="say"><b>Hint</b>${esc(q.hint)}</div>`;draw()},show:()=>{if(first===null)first=false;reveal(false)}};
+      hint:()=>{helped=true;fbHTML=`<div class="say"><b>Hint</b>${esc(!second?q.hint:q.kind==='mate2'?'Look at every check. Which one leaves no answer?':'Take what your first move has won.')}</div>`;draw()},show:()=>{if(first===null)first=false;reveal(false)}};
   }
   function say(ok,head,text){fbHTML=`<div class="say ${ok?'ok':'no'}"><b>${esc(head)}</b>${esc(text||'')}</div>`}
   const sqBoard=x=>board.set({...base,taps,onTap:s=>{if(busy)return;taps=taps.includes(s)?taps.filter(t=>t!==s):[...taps,s];sqBoard();draw()},...x});
-  function moveBoard(x){board.set({...base,movable:side,legal:(f,t)=>moves(c0,f).some(m=>m.to===t),onMove:(f,t,p)=>{if(busy)return;const c=load(q.fen),m=tryMove(c,f,t,p);
+  function moveBoard(x){board.set({...base,movable:side,legal:(f,t)=>moves(c0,f).some(m=>m.to===t),onMove:(f,t,p)=>{if(busy)return;const c=load(pf),m=tryMove(c,f,t,p);
       if(!m){say(false,'That move is not allowed',illegal(c0,f,t));draw();return}answer(uci(m),c,m)},...x})}
   function resetRoute(){cur=q.fen;steps=0;got=[];routeBoard()}
   function routeBoard(x){board.set({...base,fen:cur,stars:q.stars.filter(s=>!got.includes(s)),movable:side,onMove:routeMove,...x})}
@@ -81,21 +83,29 @@ function exercise(q,host){
     else if(q.type==='sq'){const extra=a.filter(s=>!q.a.includes(s)),left=q.a.filter(s=>!a.includes(s));ok=!extra.length&&!left.length;
       if(!ok){text=[extra.length&&`${extra.length} ${extra.length===1?'square does':'squares do'} not belong (red).`,left.length&&`${left.length} still missing.`].filter(Boolean).join(' ');taps=a.filter(s=>q.a.includes(s));sqBoard({wrong:extra});miss();say(false,head,text);draw();return}}
     else if(q.type==='route'){ok=a<=q.a;if(!ok){head=`You got there in ${a}`;text=`It can be done in ${q.a}. Try again.`}}
-    else{ok=q.a.includes(a);
+    else{ok=good.includes(a);
       board.set({...base,fen:c.fen(),last:[m.from,m.to],check:checked(c)});board.slide(m.from,m.to);
       if(!ok&&q.kind==='own'){busy=true;say(true,'Checking','That is not the saved answer. The engine is having a look.');draw();
         try{const b=(await Engine.search(q.fen,{depth:12}))[0],r=c.isCheckmate()?1e4:-(await Engine.search(c.fen(),{depth:12}))[0]?.score;ok=clamp(b.score)-clamp(r)<60}catch{}
         busy=false;if(!alive())return}
-      if(!ok)text=whyWrong(q,m,c)}
+      if(!ok)text=whyWrong(second&&q.kind==='mate2'?{...q,kind:'mate'}:q,m,c);
+      else if(q.next&&!second){follow(q.next[a],c,m);return}}
     if(ok){if(first===null)first=true;reveal(true,m);return}
     miss();say(false,head,text);
     if(q.type==='move'){busy=true;draw();setTimeout(()=>{if(alive()){busy=false;moveBoard()}},1100)}
     else if(q.type==='route'){busy=true;draw();setTimeout(()=>{if(alive()){busy=false;resetRoute();draw()}},1500)}
     else draw()}
+  const after=u=>{const c=load(q.fen);c.move(unpack(u));const[r,a]=q.next[u],x=c.move(unpack(r));return`. After ${x.san} play ${c.move(unpack(a[0])).san}`};
+  // the first move was right: play the reply on the board, then ask for the second move
+  function follow([rep,ans],c,m){
+    busy=true;say(true,`${m.san} is right`,'Wait for the answer.');draw();
+    setTimeout(()=>{if(!alive())return;const x=c.move(unpack(rep));pf=c.fen();c0=load(pf);good=ans;second=true;busy=false;
+      Object.assign(base,{fen:pf,last:[x.from,x.to],check:checked(c0),marks:undefined});moveBoard();board.slide(x.from,x.to);
+      say(true,`${SIDE[x.color]} answers ${x.san}`,q.kind==='mate2'?'Now give mate.':'Now play the follow-up.');draw()},900)}
   function reveal(ok,m){
     if(!alive())return;busy=true;let ans='',arrows;
     if(!ok){
-      if(q.type==='move'){const mm=q.a.map(u=>{const x=unpack(u);return moves(c0,x.from).find(z=>uci(z)===u)}).filter(Boolean);ans=(mm.length>1?'Good answers: ':'Answer: ')+mm.map(z=>z.san).join(', ')+'. ';arrows=q.a.slice(0,3).map(u=>u.slice(0,4));board.set({...base,arrows})}
+      if(q.type==='move'){const mm=good.map(u=>{const x=unpack(u);return moves(c0,x.from).find(z=>uci(z)===u)}).filter(Boolean);ans=(mm.length>1?'Good answers: ':'Answer: ')+mm.map(z=>z.san).join(', ')+(q.next&&!second?after(q.a[0]):'')+'. ';arrows=good.slice(0,3).map(u=>u.slice(0,4));board.set({...base,arrows})}
       if(q.type==='pick')ans=`Answer: ${q.options[q.a]}. `;if(q.type==='sq')board.set({...base,good:q.a.filter(s=>taps.includes(s)),miss:q.a.filter(s=>!taps.includes(s))});
       if(q.type==='route'){const p=route(q);resetRoute();board.set({...base,arrows:p});ans='Follow the arrows. '}}
     else if(q.type==='sq')board.set({...base,good:q.a});
@@ -106,7 +116,7 @@ function exercise(q,host){
     const more=q.type==='move'&&kingAt(c0,'w')&&kingAt(c0,'b');
     frame(`${host.where||''}<p class="ask">${esc(ask)}</p><div class="say ${ok?'ok':'no'}" aria-live="polite"><b>${ok?(right?(m?m.san+' is right':'Right'):'Got it'):'Here is the idea'}</b>${esc(ans+q.why)}</div>${cal?`<p>${cal}</p>`:''}${line?`<p class="small">${line}</p>`:''}
       <div class="row push">${btn('next',host.next||'Next','go','id="next"')}${more?btn('playon','Play on against the engine'):''}</div>`);
-    acts={next:()=>host.end(res),playon:()=>{const f=ok&&m?(()=>{const c=load(q.fen);c.move(m.san);return c.fen()})():q.fen;startGame({fen:f,me:side});location.hash='play'}};
+    acts={next:()=>host.end(res),playon:()=>{const f=ok&&m?(()=>{const c=load(pf);c.move(m.san);return c.fen()})():pf;startGame({fen:f,me:side});location.hash='play'}};
     $('next').focus({preventScroll:true})}
   under(q.type==='pick'||q.type==='move'?turnText(q.fen):'');
   if(q.type==='sq')sqBoard();else if(q.type==='route')resetRoute();else if(q.type==='move')moveBoard();else board.set(base);
@@ -118,6 +128,8 @@ function whyWrong(q,m,c){
   const them=SIDE[c.turn()];if(q.wrong&&q.wrong[uci(m)])return q.wrong[uci(m)];
   if(c.isStalemate())return`That is stalemate. ${them} has no move and is not in check, so the game is a draw.`;
   if(q.kind==='mate'){if(!c.isCheck())return`That is not check, so ${them} simply plays on.`;const r=takeBack(c,m.to)||moves(c)[0];return`Check, but ${them} answers ${r.san}.`}
+  if(q.kind==='mate2'&&!m.captured)return c.isCheck()?`After ${pick(moves(c)).san} there is no mate on the next move.`:`${them} has time to defend. Look for a move that leaves fewer answers.`;
+  if(q.kind==='threat')return'That does not threaten mate on the next move, or the piece can be taken.';
   if(q.kind==='attack'){const r=takeBack(c,m.to);return r?`${them} can take it with ${r.san}.`:`From there it does not attack ${q.target}.`}
   if((q.kind==='check'||q.kind==='checksafe')&&!c.isCheck())return'That does not give check.';
   if(q.kind==='promo')return'Push the pawn to the last rank and choose a queen.';
@@ -133,7 +145,7 @@ function route(q){const me=q.fen.split(' ')[1],full=(1<<q.stars.length)-1;let fr
 let cur=null; // {l, i, res:{}, again:[]}
 const stepsOf=l=>l.items.concat({type:'recall',id:l.id+'-r'});
 function nextLesson(){return L.find(l=>!(S.seen[l.id]&&S.seen[l.id].done))||L[0]}
-function openLesson(id,i){const l=L.find(x=>x.id===id)||nextLesson(),s=S.seen[l.id];cur={l,i:i??(s&&!s.done?Math.min(s.i||0,l.items.length):0),res:(s&&!s.done&&s.res)||{},again:[],fix:null};Store.pref('lesson',l.id);if(view!=='learn')location.hash='learn';else learn()}
+function openLesson(id,i){const l=L.find(x=>x.id===id)||nextLesson(),s=S.seen[l.id];cur={l,i:i??(s&&!s.done?Math.min(s.i||0,l.items.length):0),res:(s&&!s.done&&s.res)||{},again:[],fix:null};step=l.step;Store.pref('lesson',l.id);if(view!=='learn')location.hash='learn';else learn()}
 function prog(){const st=stepsOf(cur.l);return`<div class="where"><span>${esc(cur.l.title)}</span><span>${cur.fix!==null?'Second try':`${cur.i+1} of ${st.length}`}</span></div><div class="prog" aria-hidden="true">${st.map((x,i)=>`<i class="${i===cur.i?'c':cur.res[x.id]===0?'w':cur.res[x.id]||i<cur.i?'d':''}"></i>`).join('')}</div>`}
 function learn(){
   if(!cur){openLesson(Store.pref('lesson')&&!(S.seen[Store.pref('lesson')]||{}).done?Store.pref('lesson'):nextLesson().id);return}
@@ -159,8 +171,10 @@ function finish(){tok++;const l=cur.l,q=l.items.filter(x=>x.type!=='read'),ok=q.
   frame(`<h2>${esc(l.title)} is done</h2><p class="big">${ok} of ${q.length}</p><p>right at the first try.</p><p>These positions come back tomorrow in Review, mixed with other lessons and sometimes mirrored, so that you learn the idea and not the picture.</p><div class="row push">${n?btn('next','Next: '+esc(n.title),'go'):''}${btn('play','Play a game')}</div>`);
   acts={next:()=>openLesson(n.id,0),play:()=>location.hash='play'};cur={...cur,i:0,res:{},again:[]}}
 function strength(id){const c=S.cards[id];return!c?0:!c.n?.1:Math.min(1,.2+Math.log2(1+c.ivl)/5.6)}
-const ICON={board:'wq',lines:'wr',royals:'wk',knight:'wn',attack:'wb',pawn:'wp',defend:'bn',capture:'br',check:'bk',mateq:'wq',mater:'wr',castle:'wk',value:'bq',twofold:'bb',stale:'bk',passant:'bp',notation:'wn'};
-function renderPath(){low.innerHTML=`<div><h2>Step 1 lessons</h2><ol id="path">${L.map((l,i)=>{const q=l.items.filter(x=>x.type!=='read'),s=S.seen[l.id]||{},m=q.reduce((a,x)=>a+strength(x.id),0)/q.length;
+const ICON={board:'wq',lines:'wr',royals:'wk',knight:'wn',attack:'wb',pawn:'wp',defend:'bn',capture:'br',check:'bk',mateq:'wq',mater:'wr',castle:'wk',value:'bq',twofold:'bb',stale:'bk',passant:'bp',notation:'wn',active:'wn',targets:'wb',qfork:'wq',pin:'wb',remove:'br',opening:'wp',mateq2:'wq',nfork:'wn',mater2:'wr',fork:'wp',disco:'wb',defmate:'bk',short:'wn'};
+let step=1;const steps=()=>[...new Set(L.map(l=>l.step))];
+lowActs.step=v=>{step=+v;renderPath();low.querySelector(`[data-low="step:${v}"]`).focus()};
+function renderPath(){low.innerHTML=`<div><div class="row steps"><h2>Lessons</h2>${steps().map(n=>`<button type="button" class="btn" data-low="step:${n}" aria-pressed="${n===step}">Step ${n}</button>`).join('')}</div><ol id="path">${L.filter(l=>l.step===step).map((l,i)=>{const q=l.items.filter(x=>x.type!=='read'),s=S.seen[l.id]||{},m=q.reduce((a,x)=>a+strength(x.id),0)/q.length;
   return`<li><button type="button" data-low="lesson:${l.id}" ${cur&&cur.l===l?'aria-current="true"':''}>${pieceSvg(ICON[l.id]||'wp')}<span><strong>${i+1}. ${esc(l.title)}</strong><span class="small">${s.done?'Done':s.i?'Started':esc(l.about)}</span>${s.done||s.i?`<span class="m" style="display:block" title="How well it sticks"><i style="width:${m*100}%"></i></span>`:''}</span></button></li>`}).join('')}</ol></div>`}
 
 /* ---------- review ---------- */
@@ -315,7 +329,7 @@ function renderProgress(){
    ${w?`<div class="row push">${btn('try','Try this position','go')}</div>`:known.length?'':`<div class="row push">${btn('learn','Go to the lesson','go')}</div>`}`);
   acts={try:()=>{begin([weak],true);location.hash='review'},learn:()=>location.hash='learn'};
   const fc=[...Array(7)].map((_,i)=>[i?new Date(Store.plus(i)+'T12:00').toLocaleDateString(undefined,{weekday:'long'}):'Today',known.filter(k=>i?S.cards[k].due===Store.plus(i):S.cards[k].due<=Store.day()).length]),mx=Math.max(1,...fc.map(x=>x[1])),mine=Object.values(S.mine).filter(x=>!x.gone);
-  low.innerHTML=`<div class="cols"><div><h2>How well each lesson sticks</h2>${L.map(l=>{const q=l.items.filter(x=>x.type!=='read'),m=q.reduce((a,x)=>a+strength(x.id),0)/q.length;return`<div class="br"><span>${esc(l.title)}</span><div><i style="width:${m*100}%"></i></div><span>${Math.round(m*100)}%</span></div>`}).join('')}</div>
+  low.innerHTML=`<div class="cols"><div><h2>How well each lesson sticks</h2>${steps().map(n=>`<h3>Step ${n}</h3>`+L.filter(l=>l.step===n).map(l=>{const q=l.items.filter(x=>x.type!=='read'),m=q.reduce((a,x)=>a+strength(x.id),0)/q.length;return`<div class="br"><span>${esc(l.title)}</span><div><i style="width:${m*100}%"></i></div><span>${Math.round(m*100)}%</span></div>`}).join('')).join('')}</div>
    <div><h2>Coming up for review</h2>${fc.map(([d,n])=>`<div class="br"><span>${d}</span><div><i style="width:${n/mx*100}%"></i></div><span>${n}</span></div>`).join('')}
    <h2 style="margin-top:36px">Your own positions</h2>${mine.length?mine.slice(-12).reverse().map(x=>`<div class="row" style="justify-content:space-between;border-top:1.5px solid var(--line);padding:8px 0"><span style="flex:1">${x.from==='book'?'From your book':'From a game'}<br><span class="small">${esc(x.why)}</span></span><button type="button" class="btn" data-low="drop:${esc(x.id)}">Remove</button></div>`).join(''):'<p>Mistakes from your games and positions from your book will show up here.</p>'}</div></div>`}
 
