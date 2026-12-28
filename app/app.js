@@ -311,18 +311,19 @@ function answerSide(t){B.ask=false;B.turn=t;B.msg=`${SIDE[t]} is to move. Compar
 function drawMsg(){const r=$('bmsg');if(!r)return;r.innerHTML=(B.ask?`<div class="say"><b>Who is to move?</b>${esc(B.msg)}</div><div class="row" style="margin-top:10px">${btn('askw','White','go')}${btn('askb','Black','go')}</div>`:B.msg?`<div class="say ${B.no?'no':''}">${esc(B.msg)}</div>`:'')+`<div class="row" style="margin-top:10px">${B.rec?btn('cancel','Cancel'):btn('bplay','Play it','go')+btn('bsave','Save for review')+(B.old?btn('bundo','Undo'):'')}</div>`}
 function drawBook(){const ico=(act,sign,name,x='')=>btn(act,`<span aria-hidden="true">${sign}</span>`,'ico',`aria-label="${name}" title="${name}" ${x}`);
   frame(`<div id="tools"><div class="row"><label class="btn" for="file">${PDF?'<span class="xs">Open </span><span class="xl">another </span>PDF':'Open your PDF'}</label><input type="file" id="file" accept="application/pdf,.pdf" style="position:absolute;opacity:0;width:1px;height:1px">
-   ${Drive.set?btn('drive',PDF?'Drive':'Open from Drive',PDF?'dr':'','aria-label="Open a PDF from Google Drive"'):''}${PDF?`${ico('prev','←','Previous page',pg<2?'disabled':'')}<input type="text" inputmode="numeric" id="pgn" aria-label="Page" value="${pg}"><span class="small">of ${PDF.numPages}</span>${ico('nextp','→','Next page',pg>=PDF.numPages?'disabled':'')}${ico('zout','−','Smaller')}${ico('zin','+','Larger')}${ico('pdark','◐','Dark page',`aria-pressed="${!!Store.pref('pdfdark')}"`)}`:''}</div></div>
-   ${PDF?'<div id="pdf"><div id="pg"><canvas id="cv"></canvas><svg id="dim" aria-hidden="true"></svg><svg id="sel" aria-hidden="true"></svg></div></div>':`<div id="pst"><h2>Your book beside the board</h2><p style="margin-top:12px">Open a chess book from this device and tap a diagram. The position appears on the board, and you can practise it.</p></div>`}<div id="bmsg" class="push" aria-live="polite"></div>`);
+   ${Drive.set?btn('drive',PDF?'Drive':'Open from Drive',PDF?'dr':'','aria-label="Open a PDF from Google Drive"'):''}${PDF?`${ico('prev','←','Previous page',pg<2?'disabled':'')}<input type="text" inputmode="numeric" id="pgn" aria-label="Page" value="${pg}"><span class="small of">of ${PDF.numPages}</span>${ico('nextp','→','Next page',pg>=PDF.numPages?'disabled':'')}${ico('zout','−','Smaller')}${ico('zin','+','Larger')}${ico('scroll','⇕','Scroll through all pages',`aria-pressed="${rolling()}"`)}${ico('pdark','◐','Dark page',`aria-pressed="${!!Store.pref('pdfdark')}"`)}`:''}</div></div>
+   ${PDF?'<div id="pdf" tabindex="0" role="group" aria-label="Book">'+pagesHtml()+'</div>':`<div id="pst"><h2>Your book beside the board</h2><p style="margin-top:12px">Open a chess book from this device and tap a diagram. The position appears on the board, and you can practise it.</p></div>`}<div id="bmsg" class="push" aria-live="polite"></div>`);
   drawMsg();$('file').onchange=e=>{const f=e.target.files[0];if(f)addBook(f)};if(Drive.set)Drive.load().catch(()=>{});
-  if($('cv'))$('cv').onclick=e=>readAt(e.offsetX/$('cv').clientWidth,e.offsetY/$('cv').clientHeight);
+  if($('pdf')){const box=$('pdf');box.onclick=e=>{const p=e.target.closest('.pg');if(!p||!p.firstChild)return;const r=p.getBoundingClientRect();readAt(+p.dataset.n,(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height)};box.onscroll=scrolled;if(shapes.has(0))box.style.setProperty('--r',shapes.get(0));for(const[n,r]of shapes)if(n&&pgEl(n))pgEl(n).style.setProperty('--r',r);if(spot.n!==pg)spot={n:pg,f:0}}
   if($('pgn'))$('pgn').onchange=e=>turnTo(+e.target.value||pg);
   acts={prev:()=>turnTo(pg-1),nextp:()=>turnTo(pg+1),zin:()=>{zoom=Math.min(4,zoom*1.3);page()},zout:()=>{zoom=Math.max(.6,zoom/1.3);page()},
+    scroll:()=>{Store.pref('scroll',!rolling());spot={n:pg,f:0};drawBook();drawMark()},
     pdark:b=>{const on=!Store.pref('pdfdark');Store.pref('pdfdark',on);b.setAttribute('aria-pressed',on);dim()},drive:fromDrive,askw:()=>answerSide('w'),askb:()=>answerSide('b'),
     bundo:()=>{B.ask=false;if(B.cur&&B.fresh)lowActs.unstudy(B.cur);B.cur=null;B.pos=B.old.pos;B.turn=B.old.turn;B.old=null;B.check=[];B.msg='';B.no=0;outline();drawSetup();drawMsg()},
     bplay:()=>{if(B.ask)return drawMsg(1);const p=legalPos();if(p){B.msg=p;B.no=1;return drawMsg()}startGame({fen:toFen(),me:B.turn,name:'From your book'});location.hash='play'},
     bsave:()=>{if(B.ask)return drawMsg(1);const p=legalPos();if(p){B.msg=p;B.no=1;return drawMsg()}B.rec=true;B.no=0;B.msg='Now play the answer on the board.';drawSetup();drawMsg()},cancel:()=>{B.rec=false;B.msg='';drawSetup();drawMsg()}};
   if(PDF){page();watch.disconnect();watch.observe($('pdf'))}else restorePdf()}
-let seenW=0,wait=0;const watch=new ResizeObserver(e=>{const w=Math.round(e[0].contentRect.width);if(w===seenW||!$('pdf'))return;seenW=w;clearTimeout(wait);wait=setTimeout(()=>{if(PDF&&$('cv'))page()},150)});
+let seenW=0,wait=0;const watch=new ResizeObserver(e=>{const w=Math.round(e[0].contentRect.width);if(w===seenW||!$('pdf'))return;seenW=w;stay();clearTimeout(wait);wait=setTimeout(()=>{if(PDF)page()},150)});
 new ResizeObserver(()=>panel.classList.toggle('wide',panel.clientWidth>1080)).observe(panel);
 function record(f,t,p){const fen=toFen(),c=load(fen),m=tryMove(c,f,t,p);if(!m){B.no=1;B.msg=illegal(load(fen),f,t);drawSetup();return drawMsg()}
   Store.addMine({id:'b'+Date.now().toString(36),type:'move',kind:'own',from:'book',fen,a:[uci(m)],ask:`From your book. ${SIDE[B.turn]} to move. Find the move.`,hint:`Look at the ${NAMES[m.piece]} on ${m.from}.`,why:`The answer you saved is ${m.san}.`});
@@ -356,27 +357,51 @@ lowActs.dropbook=async id=>{try{await idb('readwrite',s=>s.delete(bookKey(id)))}
 let opening=0;async function openPdf(f,n){const my=++opening;const st=t=>{if(view==='book'){if($('pst'))$('pst').innerHTML=`<p>${esc(t)}</p>`;else{B.msg=t;drawMsg()}}};st('Opening the book…');
   try{if(!window.pdfjsLib){await new Promise((ok,no)=>{const s=document.createElement('script');s.src='vendor/pdf.js';s.onload=ok;s.onerror=()=>no(Error('reader'));document.head.append(s)});
       const w=await(await fetch('vendor/pdf.worker.js')).text();pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([w],{type:'text/javascript'}))}
-    const doc=await pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise;if(my!==opening){doc.destroy();return false}if(PDF)PDF.destroy();PDF=doc;bookId=null;title=nameOf(f);pg=Math.min(Math.max(1,n),doc.numPages);zoom=1;B.msg='';B.no=0;if(view==='book')drawBook();return true}
+    const doc=await pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise;if(my!==opening){doc.destroy();return false}if(PDF)PDF.destroy();PDF=doc;bookId=null;title=nameOf(f);pg=Math.min(Math.max(1,n),doc.numPages);zoom=1;shapes=new Map();mark=null;copies=[];spot={n:pg,f:0};B.msg='';B.no=0;if(view==='book')drawBook();return true}
   catch(e){console.warn(e);st('That file could not be opened as a PDF. Try another file.');return false}}
-function turnTo(n){picking++;B.ask=false;B.msg='';B.no=0;pg=Math.min(Math.max(1,Math.round(n)),PDF.numPages);if(bookId)setBook(bookId,{p:pg});drawBook();renderBookLow()}
-let job=0,rt=null;async function page(){const my=++job,p=await PDF.getPage(pg);if(my!==job||!$('cv'))return;if(rt){rt.cancel();try{await rt.promise}catch{}}if(my!==job||!$('cv'))return;
-  const cv=$('cv'),box=$('pdf'),v0=p.getViewport({scale:1}),at=box.scrollTop/(box.scrollHeight||1);$('pg').style.width=`calc(min(100%,1400px)*${zoom})`;cv.style.aspectRatio=v0.width+'/'+v0.height;
-  const w=$('pg').clientWidth,s=w/v0.width,d=Math.min(devicePixelRatio||1,2,Math.sqrt(16e6/(w*w*v0.height/v0.width))),v=p.getViewport({scale:s});box.scrollTop=at*box.scrollHeight;
-  const c=document.createElement('canvas');c.width=v.width*d;c.height=v.height*d;rt=p.render({canvasContext:c.getContext('2d'),viewport:v,transform:[d,0,0,d,0,0]});
-  try{await rt.promise}catch(e){if(e.name!=='RenderingCancelledException')console.warn(e);return}
-  if(my!==job||$('cv')!==cv)return;cv.width=c.width;cv.height=c.height;cv.getContext('2d').drawImage(c,0,0);dim()}
+function turnTo(n){picking++;B.ask=false;B.msg='';B.no=0;pg=Math.min(Math.max(1,Math.round(n)),PDF.numPages);if(bookId)setBook(bookId,{p:pg});if(rolling()&&$('pdf')){outline();spot={n:pg,f:0};stay();navRow();want();drawMsg()}else{mark=null;spot={n:pg,f:0};drawBook()}renderBookLow()}
 
-// a sharp copy of the page in its own colours, for reading, and all diagrams on it, found in the background
-let copy=null;
-async function getCopy(doc,n){if(copy&&copy.doc===doc&&copy.n===n)return copy;const p=await doc.getPage(n),v0=p.getViewport({scale:1}),v=p.getViewport({scale:1100/Math.min(v0.width,v0.height)}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;const t=c.getContext('2d',{willReadFrequently:true});await p.render({canvasContext:t,viewport:v}).promise;
-  if(copy&&copy.doc===doc&&copy.n===n)return copy;return copy={doc,n,p,v,g:Reader.grey(t.getImageData(0,0,c.width,c.height).data,c.width,c.height),boards:[]}}
+// The pages. In page view the box holds one page, in scroll view all of them. Only pages near the window are drawn, so a long book stays light.
+const rolling=()=>!!Store.pref('scroll'),pgEl=n=>document.querySelector(`#pdf .pg[data-n="${n}"]`),pagesHtml=()=>(rolling()?Array.from({length:PDF.numPages},(_,i)=>i+1):[pg]).map(n=>`<div class="pg" data-n="${n}"></div>`).join('');
+let spot={n:1,f:0},shapes=new Map(),mark=null,saving=0; // spot: the page at the top of the window, and how far down it
+const stay=()=>{const e=pgEl(spot.n);if(e)$('pdf').scrollTop=e.offsetTop+spot.f*e.offsetHeight};
+// the last page that starts above y
+function pageAt(y){const l=$('pdf').children;let a=0,b=l.length-1;while(a<b){const m=(a+b+1)>>1;if(l[m].offsetTop<=y)a=m;else b=m-1}return l[a]}
+function navRow(){const i=$('pgn');if(!i)return;if(document.activeElement!==i)i.value=pg;panel.querySelector('[data-act=prev]').disabled=pg<2;panel.querySelector('[data-act=nextp]').disabled=pg>=PDF.numPages}
+function scrolled(){const box=$('pdf');if(!box||!PDF)return;const e=pageAt(box.scrollTop+1);spot={n:+e.dataset.n,f:(box.scrollTop-e.offsetTop)/(e.offsetHeight||1)};if(!rolling())return;
+  const n=box.scrollTop+box.clientHeight>=box.scrollHeight-2?PDF.numPages:+pageAt(box.scrollTop+box.clientHeight*.4).dataset.n;if(n!==pg){pg=n;navRow();clearTimeout(saving);saving=setTimeout(()=>{if(bookId&&PDF){setBook(bookId,{p:pg});if(view==='book')renderBookLow()}},400)}want()}
+const near=(box,e,k)=>e.offsetTop<box.scrollTop+box.clientHeight*(1+k)&&e.offsetTop+e.offsetHeight>box.scrollTop-box.clientHeight*k;
+const drawnPages=()=>[...document.querySelectorAll('#pdf .pg')].filter(e=>e.firstChild);
+// draws the pages near the window one after another, the nearest first, and clears those far away
+async function want(){const box=$('pdf');if(!box||!PDF)return;const doc=PDF;
+  for(const e of drawnPages())if(!near(box,e,3)){e.innerHTML='';e.w=0}
+  if(box.at&&!near(box,box.at,1.2)&&box.task)box.task.cancel();if(box.busy)return;box.busy=true;
+  for(;;){if($('pdf')!==box||PDF!==doc)break;const mid=box.scrollTop+box.clientHeight/2,far=e=>Math.abs(e.offsetTop+e.offsetHeight/2-mid),l=[];
+    for(let e=pageAt(box.scrollTop-box.clientHeight);e&&near(box,e,1);e=e.nextElementSibling)if(e.w!==e.clientWidth)l.push(e);if(!l.length)break;
+    box.at=l.sort((a,b)=>far(a)-far(b))[0];await drawPage(box,box.at,doc)}
+  box.busy=false}
+async function drawPage(box,el,doc){const n=+el.dataset.n;try{const p=await doc.getPage(n);if(!el.isConnected)return;const v0=p.getViewport({scale:1}),r=v0.width/v0.height;
+    if(!shapes.has(0)){shapes.set(0,r);box.style.setProperty('--r',r);stay()}
+    if(Math.abs((shapes.get(n)||shapes.get(0))-r)>.002){shapes.set(n,r);el.style.setProperty('--r',r);if(n<=spot.n)stay()}
+    const w=el.clientWidth,h=w/r,v=p.getViewport({scale:w/v0.width}),d=Math.min(devicePixelRatio||1,2,Math.sqrt((rolling()?6e6:16e6)/(w*h))),c=document.createElement('canvas');c.width=v.width*d;c.height=v.height*d;
+    box.task=p.render({canvasContext:c.getContext('2d'),viewport:v,transform:[d,0,0,d,0,0]});try{await box.task.promise}finally{box.task=null}
+    if(!el.isConnected)return;el.w=w;if(el.firstChild)el.firstChild.replaceWith(c);else{el.innerHTML='<svg class="dim" aria-hidden="true"></svg><svg class="sel" aria-hidden="true"></svg>';el.prepend(c);drawMark()}dim()}
+  catch(e){if(e.name==='RenderingCancelledException')return;console.warn(e);el.w=el.clientWidth}}
+function page(){const box=$('pdf');if(!box)return;box.style.setProperty('--zoom',zoom);stay();if(box.task)box.task.cancel();want()}
+
+// a sharp copy of a page in its own colours, for reading, and all diagrams on it, found in the background
+let copies=[];
+async function getCopy(doc,n){const have=()=>copies.find(c=>c.doc===doc&&c.n===n);if(have())return have();const p=await doc.getPage(n),v0=p.getViewport({scale:1}),v=p.getViewport({scale:1100/Math.min(v0.width,v0.height)}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;const t=c.getContext('2d',{willReadFrequently:true});await p.render({canvasContext:t,viewport:v}).promise;
+  if(have())return have();const o={doc,n,p,v,g:Reader.grey(t.getImageData(0,0,c.width,c.height).data,c.width,c.height),boards:[]};c.width=c.height=0;copies=[o,...copies.filter(c=>c.doc===doc)].slice(0,8);return o}
 let worker=null,code=null;
-function findBoards(c){return c.finding=c.finding||(async()=>{code=code||URL.createObjectURL(new Blob([await(await fetch('reader.js')).text()],{type:'text/javascript'}));if(worker)worker.stop();
-  await new Promise((ok,no)=>{const w=new Worker(code);worker={stop:()=>{w.terminate();c.finding=null;ok()}};w.onerror=e=>no(Error(e.message));w.onmessage=e=>{if(e.data.done){w.terminate();worker=null;return ok()}c.boards.push(e.data);if(copy===c)drawDim()};w.postMessage(c.g)})})().catch(e=>console.warn('diagrams',e))}
+function findBoards(c){return c.finding=c.finding||(async()=>{code=code||URL.createObjectURL(new Blob([await(await fetch('reader.js')).text()],{type:'text/javascript'}));if(worker)worker.stop();c.boards=[];
+  await new Promise((ok,no)=>{const w=new Worker(code);worker={stop:()=>{w.terminate();worker=null;c.finding=null;ok()}};w.onerror=e=>no(Error(e.message));w.onmessage=e=>{if(e.data.done){w.terminate();worker=null;return ok()}c.boards.push(e.data);drawDim(c.n)};w.postMessage(c.g)})})().catch(e=>console.warn('diagrams',e))}
 // dark page: a pale layer that turns the colours round, with holes so that the diagrams keep their own colours
-async function dim(){drawDim();if(!Store.pref('pdfdark')||!PDF)return;const doc=PDF,n=pg;try{const c=await getCopy(doc,n);if(PDF!==doc||pg!==n)return;drawDim();findBoards(c)}catch(e){console.warn(e)}}
-function drawDim(){const d=$('dim');if(!d)return;const on=!!Store.pref('pdfdark');$('pdf').classList.toggle('dark',on);if(!on){d.innerHTML='';return}
-  const c=copy&&copy.doc===PDF&&copy.n===pg?copy:null,w=c?c.g.w:100,h=c?c.g.h:100;d.setAttribute('viewBox',`0 0 ${w} ${h}`);d.setAttribute('preserveAspectRatio','none');
+let dims=0;async function dim(){const my=++dims,doc=PDF,box=$('pdf');if(!box)return;const on=!!Store.pref('pdfdark');box.classList.toggle('dark',on);const l=drawnPages().map(e=>+e.dataset.n);l.forEach(drawDim);if(!on||!doc)return;
+  const seen=n=>{const e=pgEl(n);return e&&near(box,e,.2)};
+  for(const n of l.sort((a,b)=>Math.abs(a-pg)-Math.abs(b-pg)))if(seen(n))try{const c=await getCopy(doc,n);if(my!==dims||PDF!==doc)return;drawDim(n);await findBoards(c);if(my!==dims||PDF!==doc)return}catch(e){console.warn(e)}}
+function drawDim(n){const e=pgEl(n),d=e&&e.querySelector('.dim');if(!d)return;if(!Store.pref('pdfdark')){d.innerHTML='';return}
+  const c=copies.find(c=>c.doc===PDF&&c.n===n),w=c?c.g.w:100,h=c?c.g.h:100;d.setAttribute('viewBox',`0 0 ${w} ${h}`);d.setAttribute('preserveAspectRatio','none');
   const hole=({q,dot})=>{const e=(q[1][0]-q[0][0])*.02,r=dot?e*7:e;return`M${q[0][0]-e} ${q[0][1]-e}L${q[1][0]+r} ${q[1][1]-e}L${q[2][0]+r} ${q[2][1]+e}L${q[3][0]-e} ${q[3][1]+e}Z`};
   d.innerHTML=`<path fill="#e9e3e0" fill-rule="evenodd" d="M0 0H${w}V${h}H0Z${c?c.boards.map(hole).join(''):''}"/>`}
 
@@ -407,17 +432,18 @@ async function whoMoves(c,d,here){if(d.dot){if(bookId)setBook(bookId,{dots:1});r
 
 // tap a diagram: read it from a sharp copy of the page, so the result does not depend on the zoom
 let net=null,picking=0;
-function outline(q){const s=$('sel');if(s)s.innerHTML=q&&copy?`<polygon points="${q.map(p=>p.map(v=>v.toFixed(1)).join()).join(' ')}"/>`:''; if(s&&copy)s.setAttribute('viewBox',`0 0 ${copy.g.w} ${copy.g.h}`)}
-async function readAt(x,y){const my=++picking,doc=PDF,n=pg,here=()=>my===picking&&view==='book'&&PDF===doc&&pg===n;B.rec=false;B.ask=false;B.no=0;B.msg='Reading the diagram…';outline();drawSetup();drawMsg();
+function outline(q,c){mark=q?{n:c.n,q,w:c.g.w,h:c.g.h}:null;drawMark()}
+function drawMark(){document.querySelectorAll('#pdf .sel').forEach(s=>s.innerHTML='');const s=mark&&pgEl(mark.n)&&pgEl(mark.n).querySelector('.sel');if(!s)return;s.setAttribute('viewBox',`0 0 ${mark.w} ${mark.h}`);s.innerHTML=`<polygon points="${mark.q.map(p=>p.map(v=>v.toFixed(1)).join()).join(' ')}"/>`}
+async function readAt(n,x,y){const my=++picking,doc=PDF,here=()=>my===picking&&view==='book'&&PDF===doc&&(rolling()||pg===n);B.rec=false;B.ask=false;B.no=0;B.msg='Reading the diagram…';outline();drawSetup();drawMsg();
   try{if(!net){const r=await fetch('reader.json');if(!r.ok)throw Error('reader');net=Reader.unpack(await r.json())}
     const cp=await getCopy(doc,n);
     if(!here())return;await new Promise(r=>setTimeout(r,20));const g=cp.g,d=Reader.read(g,net,x*g.w,y*g.h);
     if(!d){B.no=1;B.msg='There is no diagram that I can read at this point. Tap in the middle of a diagram.';return drawMsg()}
-    B.old={pos:B.pos,turn:B.turn};B.pos={};for(const q of d.squares)if(q.p!=='.')B.pos[q.s]=(q.p<'a'?'w':'b')+q.p.toLowerCase();B.turn='w';B.tool='move';outline(d.q);drawSetup();
+    B.old={pos:B.pos,turn:B.turn};B.pos={};for(const q of d.squares)if(q.p!=='.')B.pos[q.s]=(q.p<'a'?'w':'b')+q.p.toLowerCase();B.turn='w';B.tool='move';outline(d.q,cp);drawSetup();
     const who=await whoMoves(cp,d,here);if(!here())return;B.turn=who?who.turn:'w';B.ask=!who;
-    const read=toFen(),s=Store.study(read,{b:title,p:n}),kept=S.studied[s.id].f;B.cur=s.id;B.fresh=s.isNew;renderBookLow();if(kept!==read){fromFen(kept);B.ask=false;B.check=[];B.msg='You corrected this diagram before, so the board shows your version.';outline(d.q);drawSetup();return drawMsg()}
+    const read=toFen(),s=Store.study(read,{b:title,p:n}),kept=S.studied[s.id].f;B.cur=s.id;B.fresh=s.isNew;renderBookLow();if(kept!==read){fromFen(kept);B.ask=false;B.check=[];B.msg='You corrected this diagram before, so the board shows your version.';outline(d.q,cp);drawSetup();return drawMsg()}
     B.check=d.squares.filter(q=>q.sure<.8).map(q=>q.s);const k=B.check;
-    B.msg=(who?`${SIDE[who.turn]} is to move, because ${who.why}.`:'I could not see it in the book.')+(k.length?` Please check ${k.length>6?'the marked squares':k.join(', ')}. I am not sure about ${k.length>1?'them':'it'}.`:who?' Compare the board with the book.':'');outline(d.q);drawSetup();drawMsg()}
+    B.msg=(who?`${SIDE[who.turn]} is to move, because ${who.why}.`:'I could not see it in the book.')+(k.length?` Please check ${k.length>6?'the marked squares':k.join(', ')}. I am not sure about ${k.length>1?'them':'it'}.`:who?' Compare the board with the book.':'');outline(d.q,cp);drawSetup();drawMsg()}
   catch(e){console.warn(e);if(here()){B.no=1;B.msg='The diagram could not be read. You can still set up the position by hand.';drawMsg()}}}
 
 // the divider between the board and the book: drag it, use the arrow keys, or double click to go back
