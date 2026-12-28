@@ -5,7 +5,7 @@ A chess trainer for beginners that runs in the browser.
 - **Learn**: 81 short lessons with 466 exercises (Steps 1 to 5), some of them two to four moves deep. Steps 4 and 5 each have two parts, A and B
 - **Review**: spaced repetition, mixed across lessons, sometimes mirrored
 - **Play**: games against Stockfish, with hints and warnings about big mistakes
-- **Book**: open your own PDF beside the board, tap a diagram to put its position on the board, play it or save it for review
+- **Book**: open your own PDF beside the board, tap a diagram to put its position on the board, play it, save it for review, or reopen it from your list of studied positions
 - **Progress**: what sticks, what is due, and how well you judge your own answers
 
 ## Run it

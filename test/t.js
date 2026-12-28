@@ -82,7 +82,19 @@ const part=process.argv[2];
   await p.goto(U+'#book');await p.waitForSelector('#file',{state:'attached'});await p.setInputFiles('#file',{name:'own.pdf',mimeType:'application/pdf',buffer:pdf});await p.waitForSelector('#cv',{timeout:15000});await p.waitForTimeout(1000);await shot(p,'read');
   let bad=0;for(let n=0;n<F.length;n++){const at=await p.evaluate(n=>{const c=document.getElementById('cv'),d=document.getElementById('pdf'),b=c.getBoundingClientRect(),k=b.width*700/794/800,o=(b.width-800*k)/2;const y=(260+(n>>1)*420)*k;d.scrollTop=y-120;const r=c.getBoundingClientRect();return[r.x+(220+(n%2)*380)*k,r.y+y]},n);await p.mouse.click(...at);await p.waitForTimeout(1500);
    const got=await p.evaluate(()=>JSON.parse(localStorage['chess-pref-setup']).split(' ').slice(0,2).join(' ')),want=F[n]+(n===1?' b':' w');if(got!==want){bad++;console.log('READ',n,got,'expected',want)}}
-  console.log('read',F.length-bad,'of',F.length);if(bad)process.exitCode=1}
+  console.log('read',F.length-bad,'of',F.length);
+  const ok=(n,v)=>{console.log(v?'ok  ':'FAIL',n);if(!v)bad++},fen=()=>p.evaluate(()=>JSON.parse(localStorage['chess-pref-setup']).split(' ').slice(0,2).join(' ')),n=()=>p.locator('.studied li').count();
+  const tap=async n=>{const at=await p.evaluate(n=>{const c=document.getElementById('cv'),d=document.getElementById('pdf'),b=c.getBoundingClientRect(),k=b.width*700/794/800;d.scrollIntoView({block:'center'});const y=(260+(n>>1)*420)*k;d.scrollTop=y-120;const r=c.getBoundingClientRect();return[r.x+(b.width-800*k)/2+(220+(n%2)*380)*k,r.y+y]},n);await p.mouse.click(...at);await p.waitForTimeout(1200)};
+  ok('every tapped diagram is in the list',await n()===4);await p.locator('.studied').scrollIntoViewIfNeeded();await shot(p,'studied');
+  await tap(1);ok('tapping it again adds nothing',await n()===4&&/Page 1, today/.test(await p.textContent('.studied li')));
+  await p.click('#pal [data-t=wq]');await sq(p,'a8');const fix='Q7/5pk1/6p1/3R4/8/2r3P1/5PK1/8 b';await tap(0);await p.locator('.studied li button').nth(2).click();ok('a correction is kept in the list',await fen()===fix);
+  await tap(1);ok('and used when the diagram is tapped again',await fen()===fix&&/corrected/.test(await p.textContent('#bmsg')));
+  await p.click('#pal [data-t=move]');await sq(p,'a8');await sq(p,'a1');await p.locator('.studied li button').first().click();ok('trying moves does not change the list',await fen()===fix);
+  await p.locator('.studied li .link').nth(1).click();ok('remove',await n()===3);await p.reload();await p.waitForSelector('.studied');ok('still there after a reload',await n()===3);await p.waitForSelector('#cv');
+  await tap(0);ok('a removed diagram comes back when tapped',await n()===4);await p.click('[data-act=bundo]');ok('undo takes a new one out again',await n()===3);
+  ok('review is untouched',await p.evaluate(()=>!Object.keys(Store.s.mine).length&&!Object.keys(Store.s.cards).length));
+  await p.evaluate(()=>{for(let i=0;i<130;i++)Store.study('8/8/8/8/8/8/8/K1k5 w '+i,{b:'x',p:1})});ok('keeps the newest 100',await p.evaluate(()=>Object.keys(Store.s.studied).length)===100);
+  if(bad)process.exitCode=1}
  if(part==='login'){/* needs the Firebase emulators, see README */
   const E='http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=x',run=Date.now(),who=n=>`${n}${run}@example.com`;let bad=0;const ok=(n,v)=>{console.log(v?'ok  ':'FAIL',n);if(!v){bad++;process.exitCode=1}};
   const id={};for(const n of['a','b'])id[n]=(await(await fetch(E,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:who(n),password:'secret-'+n,returnSecureToken:true})})).json()).localId;
@@ -94,12 +106,12 @@ const part=process.argv[2];
   await p.fill('#em',who('nobody'));await p.click('#login .go');await p.waitForFunction(()=>!document.querySelector('#login .go').disabled);ok('unknown person refused with the same words',/not right/.test(await p.textContent('#login .say'))&&!await p.isVisible('#board'));
   await p.fill('#em',who('a'));await p.click('#forgot');await p.waitForFunction(()=>/on its way/.test(document.querySelector('#login .say').textContent));ok('new password mail',true);
   await enter(p,'a');await p.waitForSelector('#panel .btn');await shot(p,'login-in');ok('right password opens the app',await p.isVisible('#board'));
-  await p.evaluate(()=>{Store.grade('board-2',2);Store.count(true,'s');Store.lesson('board',{done:1});Store.addMine({id:'g1',type:'move',fen:'8/8/8/8/8/8/8/K1k5 w - - 0 1',a:['a1a2'],from:'game',why:'x'})});await p.waitForTimeout(2500);
+  await p.evaluate(()=>{Store.grade('board-2',2);Store.count(true,'s');Store.lesson('board',{done:1});Store.study('8/8/8/8/8/8/8/K1k5 w',{b:'Book',p:3});Store.addMine({id:'g1',type:'move',fen:'8/8/8/8/8/8/8/K1k5 w - - 0 1',a:['a1a2'],from:'game',why:'x'})});await p.waitForTimeout(2500);
   ok('progress saved to the account',await p.evaluate(()=>Store.state)==='account');
   await p.reload();await p.waitForSelector('#panel .btn');ok('still signed in after a reload',await seen(p)===2);
-  const q=await page({width:390,height:844});await shot(q,'login-m');await enter(q,'a');await q.waitForSelector('#panel .btn');await q.waitForFunction(()=>Store.state==='account');ok('same progress on another device',await seen(q)===2);await shot(q,'login-in-m');ok('fits a phone',await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  const q=await page({width:390,height:844});await shot(q,'login-m');await enter(q,'a');await q.waitForSelector('#panel .btn');await q.waitForFunction(()=>Store.state==='account');ok('same progress on another device',await seen(q)===2);ok('and the same studied list',await q.evaluate(()=>Object.values(Store.s.studied).map(x=>x.p).join())==='3');await shot(q,'login-in-m');ok('fits a phone',await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await p.click('#logout');await p.waitForSelector('#em');ok('log out closes the app',!await p.isVisible('#board'));
-  await enter(p,'b');await p.waitForSelector('#panel .btn');await p.waitForTimeout(1500);ok('second person starts empty in the same browser',await seen(p)===0);
+  await enter(p,'b');await p.waitForSelector('#panel .btn');await p.waitForTimeout(1500);ok('second person starts empty in the same browser',await seen(p)===0&&await p.evaluate(()=>!Object.keys(Store.s.studied).length));
   const peek=(p,u)=>p.evaluate(u=>firebase.firestore().collection('data/users/'+u).get().then(s=>'read '+s.size,e=>e.code),u);
   ok('second person cannot read the first',await peek(p,id.a)==='permission-denied');ok('second person cannot write to the first',await p.evaluate(u=>firebase.firestore().collection('data/users/'+u).doc('x').set({a:1}).then(()=>'wrote',e=>e.code),id.a)==='permission-denied');
   ok('owner can read',/read [1-9]/.test(await peek(q,id.a)));console.log(bad?bad+' failed':'login ok')}
