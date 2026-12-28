@@ -285,22 +285,24 @@ const toFen=()=>{let o=[];for(let r=8;r>0;r--){let s='',e=0;for(const f of FILES
 const fromFen=f=>{const p={};load(f).board().flat().forEach(x=>{if(x)p[x.square]=x.color+x.type});B.pos=p;B.turn=f.split(' ')[1]};
 function legalPos(){const f=toFen();try{const c=new Chess(f);if(c.isAttacked(kingAt(c,op(B.turn)),B.turn))return'The side that is not to move is in check. Is it the other side’s turn?';if(c.isGameOver())return'The game is already over in this position.';return''}catch(e){const m=String(e.message);return/king/i.test(m)?'Each side needs exactly one king.':/pawn/i.test(m)?'A pawn cannot stand on the first or last rank.':'This position cannot occur. Check the pieces.'}}
 function book(){tok++;$('bar').hidden=true;$('pal').hidden=false;const s=Store.pref('setup');if(s&&!Object.keys(B.pos).length)try{fromFen(s)}catch{}drawSetup();drawBook();
-  low.innerHTML='<div><h2>Work through your own book here</h2><div class="cols"><div><h3>1. Open the PDF</h3><p>It stays on this device and is not uploaded. The app remembers the file and the page in this browser.</p></div><div><h3>2. Set up a diagram</h3><p>Pick a piece under the board and tap the squares. Choose who is to move.</p></div><div><h3>3. Play it or keep it</h3><p>Try it against the engine, or save it with your answer. Saved positions join your Review.</p></div></div></div>'}
+  low.innerHTML='<div><h2>Work through your own book here</h2><div class="cols"><div><h3>1. Open the PDF</h3><p>It stays on this device and is not uploaded. The app remembers the file and the page in this browser.</p></div><div><h3>2. Set up a diagram</h3><p>Tap a diagram on the page. The app reads it and puts the position on the board. Compare the two, and correct a piece with the buttons under the board.</p></div><div><h3>3. Play it or keep it</h3><p>Try it against the engine, or save it with your answer. Saved positions join your Review.</p></div></div></div>'}
 function drawSetup(){Store.pref('setup',toFen());
-  if(B.rec){board.set({fen:toFen(),flip:B.turn==='b',movable:B.turn,dots:s=>moves(load(toFen()),s).map(m=>m.to),legal:(f,t)=>moves(load(toFen()),f).some(m=>m.to===t),onMove:record})}
-  else if(B.tool==='move')board.set({fen:toFen(),movable:'any',free:true,onMove:(f,t)=>{B.pos[t]=B.pos[f];delete B.pos[f];drawSetup()},onOff:s=>{delete B.pos[s];drawSetup()}});
-  else board.set({fen:toFen(),onTap:s=>{if(B.tool==='x'||B.pos[s]===B.tool)delete B.pos[s];else B.pos[s]=B.tool;drawSetup()}});
+  if(B.rec){B.check=[];board.set({fen:toFen(),flip:B.turn==='b',movable:B.turn,dots:s=>moves(load(toFen()),s).map(m=>m.to),legal:(f,t)=>moves(load(toFen()),f).some(m=>m.to===t),onMove:record})}
+  else if(B.tool==='move')board.set({fen:toFen(),marks:B.check||[],movable:'any',free:true,onMove:(f,t)=>{B.pos[t]=B.pos[f];delete B.pos[f];drawSetup()},onOff:s=>{delete B.pos[s];drawSetup()}});
+  else board.set({fen:toFen(),marks:B.check||[],onTap:s=>{if(B.tool==='x'||B.pos[s]===B.tool)delete B.pos[s];else B.pos[s]=B.tool;drawSetup()}});
   const T=(t,h,l,c='')=>`<button type="button" data-t="${t}" class="${c}" aria-label="${l}" aria-pressed="${B.tool===t}">${h}</button>`;
   $('pal').innerHTML=B.rec?'':['w','b'].map(c=>[...'kqrbnp'].map(p=>T(c+p,pieceSvg(c+p),(c==='w'?'white ':'black ')+NAMES[p])).join('')).join('')+T('move','Move','move pieces','t')+T('x','Erase','erase','t')+`<button type="button" class="t" data-c="empty">Clear</button><button type="button" class="t" data-c="start">Starting position</button>`;$('pal').hidden=B.rec;
   under(`${SIDE[B.turn]} to move`,B.rec?'':'<button type="button" id="side">Change side to move</button>');if($('side'))$('side').onclick=()=>{B.turn=op(B.turn);B.msg='';drawSetup();drawMsg()}}
-$('pal').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.t)B.tool=b.dataset.t;if(b.dataset.c==='empty')B.pos={};if(b.dataset.c==='start')fromFen(STARTS[0][1]);B.msg='';drawSetup();drawMsg()});
-function drawMsg(){const r=$('bmsg');if(!r)return;r.innerHTML=(B.msg?`<div class="say ${B.no?'no':''}">${esc(B.msg)}</div>`:'')+`<div class="row" style="margin-top:10px">${B.rec?btn('cancel','Cancel'):btn('bplay','Play it','go')+btn('bsave','Save for review')}</div>`}
+$('pal').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.t)B.tool=b.dataset.t;if(b.dataset.c)B.check=[];if(b.dataset.c==='empty')B.pos={};if(b.dataset.c==='start')fromFen(STARTS[0][1]);B.msg='';drawSetup();drawMsg()});
+function drawMsg(){const r=$('bmsg');if(!r)return;r.innerHTML=(B.msg?`<div class="say ${B.no?'no':''}">${esc(B.msg)}</div>`:'')+`<div class="row" style="margin-top:10px">${B.rec?btn('cancel','Cancel'):btn('bplay','Play it','go')+btn('bsave','Save for review')+(B.old?btn('bundo','Undo'):'')}</div>`}
 function drawBook(){frame(`<div class="row"><label class="btn" for="file">${PDF?'Open another PDF':'Open your PDF'}</label><input type="file" id="file" accept="application/pdf,.pdf" style="position:absolute;opacity:0;width:1px;height:1px">
    ${PDF?`${btn('prev','Previous','',pg<2?'disabled':'')}<label for="pgn" class="small">Page</label><input type="text" inputmode="numeric" id="pgn" value="${pg}" style="width:64px"><span class="small">of ${PDF.numPages}</span>${btn('nextp','Next','',pg>=PDF.numPages?'disabled':'')}${btn('zin','Larger')}${btn('zout','Smaller')}`:''}</div>
-   ${PDF?'<div id="pdf"><canvas id="cv"></canvas></div>':`<div id="pst"><h2>Your book beside the board</h2><p style="margin-top:12px">Open a chess book from this device, set up its diagrams on the board, and practise them.</p></div>`}<div id="bmsg" class="push" aria-live="polite"></div>`);
+   ${PDF?'<div id="pdf"><div id="pg"><canvas id="cv"></canvas><svg id="sel" aria-hidden="true"></svg></div></div>':`<div id="pst"><h2>Your book beside the board</h2><p style="margin-top:12px">Open a chess book from this device and tap a diagram. The position appears on the board, and you can practise it.</p></div>`}<div id="bmsg" class="push" aria-live="polite"></div>`);
   drawMsg();$('file').onchange=e=>{const f=e.target.files[0];if(f)openPdf(f,1,true)};
+  if($('cv'))$('cv').onclick=e=>readAt(e.offsetX/$('cv').clientWidth,e.offsetY/$('cv').clientHeight);
   if($('pgn'))$('pgn').onchange=e=>turnTo(+e.target.value||pg);
   acts={prev:()=>turnTo(pg-1),nextp:()=>turnTo(pg+1),zin:()=>{zoom=Math.min(4,zoom*1.3);page()},zout:()=>{zoom=Math.max(.6,zoom/1.3);page()},
+    bundo:()=>{B.pos=B.old.pos;B.turn=B.old.turn;B.old=null;B.check=[];B.msg='';B.no=0;outline();drawSetup();drawMsg()},
     bplay:()=>{const p=legalPos();if(p){B.msg=p;B.no=1;return drawMsg()}startGame({fen:toFen(),me:B.turn,name:'From your book'});location.hash='play'},
     bsave:()=>{const p=legalPos();if(p){B.msg=p;B.no=1;return drawMsg()}B.rec=true;B.no=0;B.msg='Now play the answer on the board.';drawSetup();drawMsg()},cancel:()=>{B.rec=false;B.msg='';drawSetup();drawMsg()}};
   if(PDF)page();else restorePdf()}
@@ -315,9 +317,22 @@ async function openPdf(f,n,save){const st=t=>{if(view==='book'){if($('pst'))$('p
     const doc=await pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise;if(PDF)PDF.destroy();PDF=doc;pg=Math.min(Math.max(1,n),doc.numPages);zoom=1;B.msg='';Store.pref('page',pg);
     if(save)idb('readwrite',s=>s.put(f,'pdf')).catch(()=>{});if(view==='book')drawBook()}
   catch(e){console.warn(e);st('That file could not be opened as a PDF. Try another file.')}}
-function turnTo(n){pg=Math.min(Math.max(1,Math.round(n)),PDF.numPages);Store.pref('page',pg);drawBook()}
+function turnTo(n){picking++;B.msg='';B.no=0;pg=Math.min(Math.max(1,Math.round(n)),PDF.numPages);Store.pref('page',pg);drawBook()}
 let job=0,rt=null;async function page(){const my=++job,p=await PDF.getPage(pg);if(my!==job||!$('cv'))return;if(rt){rt.cancel();try{await rt.promise}catch{}}if(my!==job||!$('cv'))return;const cv=$('cv'),w=$('pdf').clientWidth-2,v0=p.getViewport({scale:1}),v=p.getViewport({scale:w/v0.width*zoom}),d=Math.min(devicePixelRatio||1,2);
-  cv.width=v.width*d;cv.height=v.height*d;cv.style.width=v.width+'px';cv.style.height=v.height+'px';rt=p.render({canvasContext:cv.getContext('2d'),viewport:v,transform:[d,0,0,d,0,0]});try{await rt.promise}catch(e){if(e.name!=='RenderingCancelledException')console.warn(e)}}
+  cv.width=v.width*d;cv.height=v.height*d;cv.style.width=v.width+'px';cv.style.height=v.height+'px';$('pg').style.width=v.width+'px';rt=p.render({canvasContext:cv.getContext('2d'),viewport:v,transform:[d,0,0,d,0,0]});try{await rt.promise}catch(e){if(e.name!=='RenderingCancelledException')console.warn(e)}}
+
+// tap a diagram: read it from a sharp copy of the page, so the result does not depend on the zoom
+let copy=null,net=null,picking=0;
+function outline(q){const s=$('sel');if(s)s.innerHTML=q&&copy?`<polygon points="${q.map(p=>p.map(v=>v.toFixed(1)).join()).join(' ')}"/>`:''; if(s&&copy)s.setAttribute('viewBox',`0 0 ${copy.g.w} ${copy.g.h}`)}
+async function readAt(x,y){const my=++picking,doc=PDF,n=pg,here=()=>my===picking&&view==='book'&&PDF===doc&&pg===n;B.rec=false;B.no=0;B.msg='Reading the diagram…';outline();drawSetup();drawMsg();
+  try{if(!net){const r=await fetch('reader.json');if(!r.ok)throw Error('reader');net=Reader.unpack(await r.json())}
+    if(!copy||copy.doc!==doc||copy.n!==n){const p=await doc.getPage(n),v0=p.getViewport({scale:1}),v=p.getViewport({scale:1100/Math.min(v0.width,v0.height)}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;const t=c.getContext('2d',{willReadFrequently:true});await p.render({canvasContext:t,viewport:v}).promise;copy={doc,n,g:Reader.grey(t.getImageData(0,0,c.width,c.height).data,c.width,c.height)}}
+    if(!here())return;await new Promise(r=>setTimeout(r,20));const g=copy.g,d=Reader.read(g,net,x*g.w,y*g.h);
+    if(!d){B.no=1;B.msg='There is no diagram that I can read at this point. Tap in the middle of a diagram.';return drawMsg()}
+    B.old={pos:B.pos,turn:B.turn};B.pos={};for(const q of d.squares)if(q.p!=='.')B.pos[q.s]=(q.p<'a'?'w':'b')+q.p.toLowerCase();B.turn=d.turn;B.tool='move';
+    B.check=d.squares.filter(q=>q.sure<.8).map(q=>q.s);const k=B.check;
+    B.msg=(d.turn==='b'?'Black is to move, because of the black dot beside the diagram.':'The position is on the board. White is to move.')+(k.length?` Please check ${k.length>6?'the marked squares':k.join(', ')}. I am not sure about ${k.length>1?'them':'it'}.`:' Compare it with the book.');outline(d.q);drawSetup();drawMsg()}
+  catch(e){console.warn(e);if(here()){B.no=1;B.msg='The diagram could not be read. You can still set up the position by hand.';drawMsg()}}}
 
 /* ---------- progress ---------- */
 function progress(){tok++;$('bar').hidden=$('pal').hidden=true;renderProgress()}

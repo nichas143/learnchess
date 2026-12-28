@@ -5,7 +5,7 @@ A chess trainer for beginners that runs in the browser.
 - **Learn**: 81 short lessons with 466 exercises (Steps 1 to 5), some of them two to four moves deep. Steps 4 and 5 each have two parts, A and B
 - **Review**: spaced repetition, mixed across lessons, sometimes mirrored
 - **Play**: games against Stockfish, with hints and warnings about big mistakes
-- **Book**: open your own PDF beside the board, set up a position, play it or save it for review
+- **Book**: open your own PDF beside the board, tap a diagram to put its position on the board, play it or save it for review
 - **Progress**: what sticks, what is due, and how well you judge your own answers
 
 ## Run it
@@ -20,7 +20,7 @@ Then open the address it prints. The page has to be served; opening `index.html`
 
 | Path | What it is |
 | --- | --- |
-| `app/` | The whole site: `index.html`, `app.css`, `board.js`, `engine.js`, `store.js`, `app.js`, `lessons.json`, `vendor/` |
+| `app/` | The whole site: `index.html`, `app.css`, `board.js`, `engine.js`, `store.js`, `reader.js` and `reader.json` (read a diagram on a PDF page), `app.js`, `lessons.json`, `vendor/` |
 | `lessons/` | Lesson texts and positions (`lessons.src.js` and `more.src.js` for Step 1, `step2.src.js` to `step5.src.js` for the later steps), and the scripts that work out and check the answers |
 | `test/` | Browser tests that solve the exercises (needs Chrome) |
 
