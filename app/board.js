@@ -1,6 +1,6 @@
 // The board: draws a position, and reports moves and taps.
 const FILES='abcdefgh';
-const pieceSvg=(k,c='')=>`<svg viewBox="0 0 40 40" class="${c}" aria-hidden="true"><use href="#${k}"/></svg>`;
+const pieceSvg=(k,c='')=>`<svg viewBox="0 0 40 40" class="p${k[0]} ${c}" aria-hidden="true"><use href="#${k}"/></svg>`;
 const NAMES={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'};
 class Board{
   constructor(el,arrows,wrap){
@@ -34,8 +34,8 @@ class Board{
   drawArrows(){
     const xy=s=>{let x=FILES.indexOf(s[0]),y=8-s[1];if(this.o.flip){x=7-x;y=7-y}return[x+.5,y+.5]};
     const one=(a,col)=>{const[x1,y1]=xy(a.slice(0,2)),[x2,y2]=xy(a.slice(2,4)),l=Math.hypot(x2-x1,y2-y1),ux=(x2-x1)/l,uy=(y2-y1)/l,ex=x2-ux*.12,ey=y2-uy*.12,bx=ex-ux*.34,by=ey-uy*.34,sx=x1+ux*.36,sy=y1+uy*.36;
-      return`<path d="M${sx} ${sy}L${bx} ${by}" stroke="${col}" stroke-width=".13" stroke-linecap="round"/><path d="M${ex} ${ey}L${bx-uy*.19} ${by+ux*.19}L${bx+uy*.19} ${by-ux*.19}z" fill="${col}"/>`};
-    this.svg.innerHTML=(this.o.arrows||[]).map(a=>one(a,'#067d77e6')).join('')+(this.o.arrows2||[]).map(a=>one(a,'#c4271ee6')).join('');
+      return`<path d="M${sx} ${sy}L${bx} ${by}" style="stroke:${col}" stroke-width=".13" stroke-linecap="round"/><path d="M${ex} ${ey}L${bx-uy*.19} ${by+ux*.19}L${bx+uy*.19} ${by-ux*.19}z" style="fill:${col}"/>`};
+    this.svg.innerHTML=(this.o.arrows||[]).map(a=>one(a,'var(--arr)')).join('')+(this.o.arrows2||[]).map(a=>one(a,'var(--arrbad)')).join('');
   }
   tap(s){
     this.focus=s;const o=this.o;

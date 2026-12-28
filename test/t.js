@@ -136,6 +136,14 @@ const part=process.argv[2];
   await p.setViewportSize({width:390,height:844});await p.waitForTimeout(900);d=await box();ok('phone',d.cut<=0&&d.over<=0&&await p.evaluate(()=>new Set([...document.querySelectorAll('#tools .btn')].map(e=>e.offsetTop)).size===1),JSON.stringify(d));
   await p.setViewportSize({width:2535,height:1087});for(const v of['learn','openings','review','play','progress']){await p.goto(U+'#'+v);await p.waitForTimeout(500);const x=await p.evaluate(()=>[document.querySelector('#board').getBoundingClientRect().bottom<innerHeight,document.documentElement.scrollWidth<=innerWidth]);ok(v+' on a wide screen',x[0]&&x[1]);await shot(p,'w-'+v)}
   console.log(bad?bad+' failed':'wide ok')}
+ if(part==='dark'){let bad=0;const ok=(n,v,x='')=>{console.log(v?'ok  ':'FAIL',n,v?'':x);if(!v){bad++;process.exitCode=1}};
+  const p=await mk({width:1280,height:850}),sq=()=>p.evaluate(()=>getComputedStyle(document.querySelector('#board .sq')).backgroundColor);
+  await p.route('**/app.js',async r=>{const a=await r.fetch();r.fulfill({response:a,body:(await a.text()).replace('const board=new','const board=window.BD=new')})});
+  await p.goto(U+'#play');await p.waitForSelector('#board .sq svg');const a=await sq();await p.click('#bdark');const b=await sq();ok('switch changes the board',a!==b);await p.reload();await p.waitForSelector('#board .sq svg');ok('remembered',await sq()===b&&await p.textContent('#bdark')==='Light board');
+  await p.evaluate(()=>BD.up({fen:'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq - 0 3',last:['b8','c6'],movable:'w',onMove(){},dots:()=>['f7','f5','h5','e2'],check:'e8',risk:['c4'],taps:['a4'],marks:['d5'],good:['b5'],wrong:['g5'],miss:['a5'],stars:['h4'],arrows:['f3f7'],arrows2:['d8h4']}));await p.evaluate(()=>BD.tap('f3'));await shot(p,'dark1');
+  for(const v of['learn','openings','review','book','progress']){await p.evaluate(v=>location.hash=v,v);await p.waitForTimeout(250);ok(v,await sq()===b)}
+  await p.evaluate(()=>location.hash='book');await p.waitForSelector('#pal button');await p.evaluate(()=>BD.up({fen:'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'}));await shot(p,'dark2');
+  await p.setViewportSize({width:390,height:844});ok('phone',await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await shot(p,'dark3');await p.click('#bdark');ok('back to light',await sq()===a);console.log(bad?bad+' failed':'dark ok')}
  if(part==='drive'){/* Google's scripts are replaced by stand-ins */let bad=0;const ok=(n,v,x='')=>{console.log(v?'ok  ':'FAIL',n,v?'':x);if(!v){bad++;process.exitCode=1}};
   const d=await mk({width:800,height:1000});await d.setContent('<h1 style="break-after:page">Drive book</h1><h1>Two</h1>');const pdf=await d.pdf();
   const p=await mk({width:1500,height:900});let asked=null,auth=null;await p.route('**/config.js',r=>r.fulfill({contentType:'text/javascript',body:"const LOGIN=null,DRIVE={clientId:'cid',apiKey:'key',appId:'42'}"}));

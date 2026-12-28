@@ -288,7 +288,7 @@ const fromFen=f=>{const p={};load(f).board().flat().forEach(x=>{if(x)p[x.square]
 function legalPos(){const f=toFen();try{const c=new Chess(f);if(c.isAttacked(kingAt(c,op(B.turn)),B.turn))return'The side that is not to move is in check. Is it the other side’s turn?';if(c.isGameOver())return'The game is already over in this position.';return''}catch(e){const m=String(e.message);return/king/i.test(m)?'Each side needs exactly one king.':/pawn/i.test(m)?'A pawn cannot stand on the first or last rank.':'This position cannot occur. Check the pieces.'}}
 function book(){tok++;$('bar').hidden=true;$('pal').hidden=false;const s=Store.pref('setup');if(s&&!Object.keys(B.pos).length)try{fromFen(s)}catch{}drawSetup();drawBook();renderBookLow()}
 // the diagrams this person opened from a book
-const mini=f=>{let h='';load(f).board().forEach((r,y)=>r.forEach((p,x)=>{if((x+y)%2)h+=`<rect x="${x*40}" y="${y*40}" width="40" height="40"/>`;if(p)h+=`<use href="#${p.color+p.type}" x="${x*40}" y="${y*40}" width="40" height="40"/>`}));return`<svg viewBox="0 0 320 320" aria-hidden="true">${h}</svg>`};
+const mini=f=>{let h='';load(f).board().forEach((r,y)=>r.forEach((p,x)=>{if((x+y)%2)h+=`<rect x="${x*40}" y="${y*40}" width="40" height="40"/>`;if(p)h+=`<use class="p${p.color}" href="#${p.color+p.type}" x="${x*40}" y="${y*40}" width="40" height="40"/>`}));return`<svg viewBox="0 0 320 320" aria-hidden="true">${h}</svg>`};
 const when=t=>{const d=Store.day(new Date(t));return d===Store.day()?'today':d===Store.plus(-1)?'yesterday':new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short'})};
 const fixed=()=>{if(B.cur)Store.restudy(B.cur,{f:toFen()});if(B.cur)renderBookLow()};
 lowActs.study=async id=>{const x=S.studied[id];if(!x)return;const k=x.b!==title&&shelf().find(b=>b.name===x.b);if(k)await openBook(k.id,x.p);if(view!=='book')return;picking++;B.old=null;B.ask=false;B.rec=false;B.check=[];B.no=0;B.tool='move';fromFen(x.f);B.cur=id;
@@ -491,6 +491,8 @@ function endLine(top){const{op,line,mode,miss,host}=O,test=mode==='test',ok=!mis
   acts={next:()=>{O=null;host.end()},again:()=>startLine(line.id,'test'),nextl:()=>startLine(nx.id,'learn'),stop:()=>{O=null;openings()},playon:()=>{const h=O.host;O=null;if(h)h.end();startGame({fen,me:op.side,name:`${op.name}: ${line.name}`});location.hash='play'}}}
 
 /* ---------- start ---------- */
+const darkBoard=on=>{document.documentElement.dataset.board=on?'dark':'light';$('bdark').textContent=on?'Light board':'Dark board'};
+darkBoard(!!Store.pref('boarddark'));$('bdark').onclick=()=>{const on=!Store.pref('boarddark');Store.pref('boarddark',on);darkBoard(on)};
 const views={learn,openings,review,play,book,progress};
 function show(){const v=location.hash.slice(1);const n=views[v]?v:'learn';if(n==='progress'||n==='learn'||n!==view)tok++;view=n;document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.hash==='#'+n));document.body.dataset.view=n;views[n]()}
 function status(){$('sync').textContent=Store.state==='account'?'Your progress is saved to your account.':Store.state==='error'?'Saving to your account failed just now. Your progress is still kept in this browser.':'Your progress is saved in this browser.'}
